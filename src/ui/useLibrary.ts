@@ -1,0 +1,59 @@
+import { useCallback, useEffect, useState } from 'react'
+import { buildHomebrewPack } from '../content/homebrew.ts'
+import { buildLibrary, emptyLibrary, type Library } from '../content/library.ts'
+import type { ContentPack } from '../content/schema.ts'
+import { deletePack, listPacks, savePack, type StoredPack } from '../storage/db.ts'
+
+export interface LibraryState {
+  library: Library
+  stored: StoredPack[]
+  builtin: ContentPack[]
+  loading: boolean
+  error: string | undefined
+  save: (pack: ContentPack) => Promise<void>
+  remove: (id: string) => Promise<void>
+}
+
+/** Built-in homebrew plus every pack the player imported, merged in order. */
+export function useLibrary(): LibraryState {
+  const [builtin, setBuiltin] = useState<ContentPack[]>([])
+  const [stored, setStored] = useState<StoredPack[]>([])
+  const [library, setLibrary] = useState<Library>(emptyLibrary)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string>()
+
+  const refresh = useCallback(async () => {
+    try {
+      const [homebrew, packs] = await Promise.all([buildHomebrewPack(), listPacks()])
+      setBuiltin([homebrew])
+      setStored(packs)
+      setLibrary(buildLibrary([homebrew, ...packs.map((p) => p.pack)]))
+      setError(undefined)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
+
+  const save = useCallback(
+    async (pack: ContentPack) => {
+      await savePack(pack)
+      await refresh()
+    },
+    [refresh],
+  )
+  const remove = useCallback(
+    async (id: string) => {
+      await deletePack(id)
+      await refresh()
+    },
+    [refresh],
+  )
+
+  return { library, stored, builtin, loading, error, save, remove }
+}

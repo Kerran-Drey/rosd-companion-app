@@ -1,0 +1,192 @@
+import { useState } from 'react'
+import { importDatabaseCsv, type ImportReport } from '../content/database-import.ts'
+import { packToJson, parsePackJson } from '../content/pack-file.ts'
+import { TABLES, type ContentPack, type TableName } from '../content/schema.ts'
+import type { LibraryState } from './useLibrary.ts'
+
+const TABLE_LABELS: Record<TableName, string> = {
+  items: 'Items',
+  abilities: 'Heroic abilities and spells',
+  traits: 'Traits',
+  limitations: 'Limitations',
+  classes: 'Classes',
+  injuries: 'Injuries',
+  companions: 'Companions',
+  enemies: 'Enemies',
+}
+
+function download(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+function counts(pack: ContentPack): string {
+  const parts = TABLES.filter((t) => pack[t].length > 0).map((t) => `${pack[t].length} ${TABLE_LABELS[t].toLowerCase()}`)
+  if (pack.rules) parts.push('rules tables')
+  return parts.join(', ') || 'empty'
+}
+
+export function LibraryPage({ state }: { state: LibraryState }) {
+  const [report, setReport] = useState<ImportReport>()
+  const [message, setMessage] = useState<string>()
+  const [busy, setBusy] = useState(false)
+
+  async function onCsv(file: File) {
+    setBusy(true)
+    setMessage(undefined)
+    try {
+      const { pack, report } = await importDatabaseCsv(await file.text(), { packName: `Database tab (${file.name})` })
+      setReport(report)
+      if (report.issues.some((i) => i.table === 'sheet')) {
+        setMessage('Nothing was saved.')
+      } else {
+        await state.save(pack)
+        setMessage(`Imported ${file.name}.`)
+      }
+    } catch (e) {
+      setMessage(`Could not read ${file.name}: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function onJson(file: File) {
+    setBusy(true)
+    setReport(undefined)
+    try {
+      const pack = parsePackJson(await file.text())
+      await state.save(pack)
+      setMessage(`Imported ${pack.name}.`)
+    } catch (e) {
+      setMessage(`Could not read ${file.name}: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const lib = state.library
+  return (
+    <section>
+      <h2>Content library</h2>
+      <p className="lede">
+        The app ships no book content. Add your own: export the Database tab of your sheet as CSV, or load a content
+        pack or rules tables file. Everything stays on this device.
+      </p>
+
+      <div className="importers">
+        <label className="file">
+          <span>Import Database tab (.csv)</span>
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            disabled={busy}
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) void onCsv(f)
+              e.target.value = ''
+            }}
+          />
+        </label>
+        <label className="file">
+          <span>Import pack or rules tables (.json)</span>
+          <input
+            type="file"
+            accept=".json,application/json"
+            disabled={busy}
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) void onJson(f)
+              e.target.value = ''
+            }}
+          />
+        </label>
+      </div>
+
+      {message && <p role="status">{message}</p>}
+      {report && (
+        <div className="report">
+          <ul className="counts">
+            {TABLES.map((t) => (
+              <li key={t}>
+                <strong>{report.counts[t]}</strong> {TABLE_LABELS[t]}
+              </li>
+            ))}
+          </ul>
+          {report.issues.length > 0 && (
+            <details open>
+              <summary>{report.issues.length} things to check</summary>
+              <ul>
+                {report.issues.map((i, n) => (
+                  <li key={n}>
+                    {i.row ? `Row ${i.row}: ` : ''}
+                    {i.message}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      )}
+
+      <h3>Loaded</h3>
+      <p>
+        Rules tables:{' '}
+        {lib.rules ? <strong>loaded{lib.rules.source ? ` (${lib.rules.source})` : ''}</strong> : <strong>missing</strong>}
+        . The calculators need them.
+      </p>
+      <ul className="packs">
+        {state.builtin.map((p) => (
+          <li key={p.id}>
+            <div>
+              <strong>{p.name}</strong> <span className="tag">built in</span>
+              <div className="muted">{counts(p)}</div>
+            </div>
+          </li>
+        ))}
+        {state.stored.map((s) => (
+          <li key={s.id}>
+            <div>
+              <strong>{s.name}</strong>
+              <div className="muted">
+                {counts(s.pack)} · imported {new Date(s.importedAt).toLocaleString()}
+              </div>
+            </div>
+            <div className="actions">
+              <button onClick={() => download(`${s.id.replace(/[^a-z0-9]+/gi, '-')}.pack.json`, packToJson(s.pack))}>
+                Back up
+              </button>
+              <button className="danger" onClick={() => void state.remove(s.id)}>
+                Remove
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <h3>Browse</h3>
+      {TABLES.map((t) => {
+        const entries = lib.tables[t].all
+        if (entries.length === 0) return null
+        return (
+          <details key={t}>
+            <summary>
+              {TABLE_LABELS[t]} ({entries.length})
+            </summary>
+            <ul className="entries">
+              {entries.map((e) => (
+                <li key={e.id}>
+                  <strong>{e.name}</strong>
+                  {e.description && <div className="muted">{e.description}</div>}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )
+      })}
+    </section>
+  )
+}

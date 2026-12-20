@@ -1,0 +1,68 @@
+import type { Enemy } from '../content/schema.ts'
+import type { RulesTables } from './rules.ts'
+import { xpForLevel, xpProgress, type XpProgress } from './xp.ts'
+
+export interface Scenario {
+  title: string
+  xp: number
+  notes?: string
+}
+
+export interface CampaignInput {
+  /** Level of the highest-level ranger when the campaign was imported. */
+  highestLevel: number
+  /** Party XP past that level when imported. */
+  currentXp: number
+  scenarios: Scenario[]
+}
+
+export interface CampaignResult {
+  startingXp: number
+  /** Running party XP after each scenario. */
+  runningTotals: number[]
+  party: XpProgress
+  /** XP earned since import, which every ranger gains. */
+  earnedXp: number
+}
+
+/** The GM tab: party XP and level from the imported level and the scenario log. */
+export function computeCampaign(input: CampaignInput, rules: RulesTables): CampaignResult {
+  const startingXp = xpForLevel(input.highestLevel, rules) + input.currentXp
+  const runningTotals: number[] = []
+  let total = startingXp
+  for (const s of input.scenarios) {
+    total += s.xp
+    runningTotals.push(total)
+  }
+  return {
+    startingXp,
+    runningTotals,
+    party: xpProgress(total, rules),
+    earnedXp: input.currentXp + input.scenarios.reduce((a, s) => a + s.xp, 0),
+  }
+}
+
+export interface EncounterLine {
+  enemyId: string
+  killed: number
+}
+
+export interface EncounterResult {
+  lines: { enemy: Enemy | undefined; killed: number; xp: number }[]
+  otherXp: number
+  totalXp: number
+}
+
+/** The encounter tracker: kills times each enemy's XP, plus any other XP. */
+export function computeEncounter(
+  lines: EncounterLine[],
+  otherXp: number,
+  enemies: Map<string, Enemy>,
+): EncounterResult {
+  const out = lines.map((l) => {
+    const enemy = enemies.get(l.enemyId)
+    return { enemy, killed: l.killed, xp: (enemy?.xp ?? 0) * l.killed }
+  })
+  const totalXp = out.reduce((a, l) => a + l.xp, 0) + otherXp
+  return { lines: out, otherXp, totalXp }
+}
