@@ -79,6 +79,21 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
                 </span>
               )}
             </summary>
+            <div className="companion-head">
+              <Portrait
+                src={c.portrait}
+                name={c.name || cs.companion?.name || ''}
+                onChange={(portrait) => setCompanion(n, (x) => ({ ...x, portrait }))}
+              />
+              <label>
+                Name
+                <input
+                  value={c.name}
+                  placeholder={cs.companion?.name}
+                  onChange={(e) => setCompanion(n, (x) => ({ ...x, name: e.target.value }))}
+                />
+              </label>
+            </div>
             <div className="stats">
               {STAT_KEYS.map((k) => {
                 const v = cs.stats[k]
@@ -118,15 +133,6 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
               onChange={(gear) => setCompanion(n, (x) => ({ ...x, gear }))}
             />
             <div className="stack">
-              <Portrait
-                src={c.portrait}
-                name={c.name || cs.companion?.name || ''}
-                onChange={(portrait) => setCompanion(n, (x) => ({ ...x, portrait }))}
-              />
-              <label>
-                Name
-                <input value={c.name} onChange={(e) => setCompanion(n, (x) => ({ ...x, name: e.target.value }))} />
-              </label>
               {health !== undefined && (
                 <Stepper
                   label="Health now"
@@ -195,8 +201,8 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
                   </ul>
                 ) : (
                   <p className="muted">
-                    Your rules tables have no companion progression table, so rewards are not applied automatically. Add a
-                    companionProgression list to your rules file, or record stat changes below.
+                    No progression table found, so rewards are not applied yet. Import your sheet's GM tab in the Content tab and its
+                    progression table is read automatically, or record stat changes below.
                   </p>
                 )}
               </details>
