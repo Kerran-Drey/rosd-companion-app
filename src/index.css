@@ -266,3 +266,6 @@ form h4 { margin: 12px 0 0; }
 .companion-head { display: flex; gap: 12px; align-items: center; margin-top: 12px; }
 .companion-head label { flex: 1; min-width: 0; }
 .companion-head input { width: 100%; }
+.companion-section { margin-top: 12px; }
+.companion-section h4 { margin: 0 0 6px; }
+.companion-section .entry-head .uses { margin-left: auto; }

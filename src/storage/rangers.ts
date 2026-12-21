@@ -75,6 +75,14 @@ export const companionStateSchema = z.object({
   progressionChoices: z.record(z.string(), z.string()).default({}),
   /** The companion's gear. Missing until first edited: then it starts from the companion's listed gear. */
   gear: z.array(z.object({ name: z.string(), itemId: z.string().optional() })).optional(),
+  /** Uses spent per gear entry, by position. */
+  usesSpent: z.array(z.number().int().min(0)).default([]),
+  /** The companion's traits (itemId holds the trait id). Missing until first edited. */
+  traits: z.array(z.object({ name: z.string(), itemId: z.string().optional() })).optional(),
+  /** Abilities and spells the player added, by id. */
+  extraAbilities: z.array(z.string()).default([]),
+  /** Abilities and spells used in the current scenario, by card key. */
+  usedAbilities: z.array(z.string()).default([]),
   hardy: z.boolean(),
   /** Health lost in the current scenario. */
   wounds: z.number().int().min(0).default(0),
@@ -149,6 +157,9 @@ export function newCompanion(companionId: string, name: string): CompanionRecord
     progression: {},
     progressionPoints: 0,
     progressionChoices: {},
+    usesSpent: [],
+    extraAbilities: [],
+    usedAbilities: [],
     hardy: false,
     wounds: 0,
   }

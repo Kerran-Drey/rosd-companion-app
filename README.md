@@ -74,7 +74,10 @@ box (read by `src/engine/progression-import.ts`), fixed rewards apply on
 their own and the player picks the
 rest. Without the table, stat changes can be entered by hand. A companion's
 gear starts from its listing and can be changed like a ranger's. The Rangers
-tab lists every companion across all rangers.
+tab lists every companion across all rangers. Each companion card has traits
+(read from the listing; a trait with the hardship hook changes hunger), heroic
+abilities and spells with tick boxes (from the listing, progression, or added
+by the player), and gear with use counters for limited items.
 
 The **Scenario** tab holds the scenario being played: the enemies on the
 table with their stat lines and defeat counters, other XP, and notes. One

@@ -186,7 +186,7 @@ function Injuries({ record, lib, setBuild }: Pick<EditorProps, 'record' | 'lib' 
   )
 }
 
-function UsedBox({ used, name, onChange }: { used: boolean; name: string; onChange: (v: boolean) => void }) {
+export function UsedBox({ used, name, onChange }: { used: boolean; name: string; onChange: (v: boolean) => void }) {
   return (
     <input type="checkbox" className="used" checked={used} aria-label={`${name} used this scenario`} onChange={(e) => onChange(e.target.checked)} />
   )
