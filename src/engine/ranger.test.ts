@@ -165,12 +165,12 @@ describe('gear, injuries and conditions', () => {
     expect(sheet.baseStats.move).toBe(5)
   })
 
-  it('applies poison, bad wounds and hunger', () => {
-    const conditions = { poisonedOrDiseased: true, badlyWounded: true, hunger: 2 }
+  it('applies disease, bad wounds and hunger', () => {
+    const conditions = { poisoned: false, diseased: true, badlyWounded: true, hunger: 2 }
     const sheet = computeRanger(build({ conditions }), ctx, lib, testRules)
     expect(sheet.stats).toMatchObject({ fight: 0, shoot: 0, will: 2, health: 15 - 2 - 4 - 6 })
-    expect(sheet.warnings.map((w) => w.code)).toContain('condition.poisoned')
-    const hardy = computeRanger(build({ traitIds: ['trait:hardy'], conditions: { ...conditions, poisonedOrDiseased: false, badlyWounded: false } }), ctx, lib, testRules)
+    expect(sheet.warnings.map((w) => w.code)).not.toContain('condition.poisoned')
+    const hardy = computeRanger(build({ traitIds: ['trait:hardy'], conditions: { ...conditions, diseased: false, badlyWounded: false } }), ctx, lib, testRules)
     expect(hardy.stats.health).toBe(15 - 2)
   })
 })
@@ -300,5 +300,21 @@ describe('class-only traits', () => {
     expect(outsider.warnings.map((w) => w.code)).toContain('traits.classOnly')
     const knightSheet = computeRanger(build({ classId: 'class:knight', levels: [{ kind: 'none' }] }), ctx, lib, testRules)
     expect(knightSheet.warnings.map((w) => w.code)).not.toContain('traits.classOnly')
+  })
+})
+
+describe('poison and disease', () => {
+  const clean = { poisoned: false, diseased: false, badlyWounded: false, hunger: 0 }
+  it('poison limits actions but leaves stats alone', () => {
+    const sheet = computeRanger(build({ conditions: { ...clean, poisoned: true } }), ctx, lib, testRules)
+    expect(sheet.stats).toEqual(testRules.creation.baseStats)
+    expect(sheet.warnings.map((w) => w.code)).toContain('condition.poisoned')
+  })
+
+  it('prefers a separate disease effect over the combined one', () => {
+    const rules = { ...testRules, conditions: { ...testRules.conditions, diseased: { health: -1 } } }
+    const sheet = computeRanger(build({ conditions: { ...clean, diseased: true } }), ctx, lib, rules)
+    expect(sheet.stats.health).toBe(14)
+    expect(sheet.stats.fight).toBe(1)
   })
 })

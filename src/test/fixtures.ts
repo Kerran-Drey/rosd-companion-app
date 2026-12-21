@@ -127,6 +127,7 @@ export function testPack(partial: Partial<ContentPack>): ContentPack {
     injuries: [],
     companions: [],
     enemies: [],
+    quickRules: [],
     ...partial,
   }
 }

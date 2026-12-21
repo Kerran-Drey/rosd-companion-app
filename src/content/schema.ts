@@ -134,6 +134,19 @@ export const enemySchema = z.object({
   xp: z.number().nullable(),
 })
 
+/**
+ * A short rules reminder for the table, written or imported by the player.
+ * Not part of TABLES: rules notes are shown, never looked up by the engine.
+ */
+export const quickRuleSchema = z.object({
+  id: z.string().min(1),
+  /** Heading it is grouped under, such as a phase of the turn. */
+  section: z.string().default(''),
+  title: z.string().min(1),
+  body: z.string().default(''),
+  source: sourceSchema,
+})
+
 export const TABLES = [
   'items',
   'abilities',
@@ -161,6 +174,7 @@ export const contentPackSchema = z.object({
   injuries: z.array(injurySchema).default([]),
   companions: z.array(companionSchema).default([]),
   enemies: z.array(enemySchema).default([]),
+  quickRules: z.array(quickRuleSchema).default([]),
   rules: rulesTablesSchema.optional(),
 })
 
@@ -173,6 +187,7 @@ export type ClassFeature = z.infer<typeof classFeature>
 export type Injury = z.infer<typeof injurySchema>
 export type Companion = z.infer<typeof companionSchema>
 export type Enemy = z.infer<typeof enemySchema>
+export type QuickRule = z.infer<typeof quickRuleSchema>
 export type ContentPack = z.infer<typeof contentPackSchema>
 export type ContentPackInput = z.input<typeof contentPackSchema>
 export type ItemKind = z.infer<typeof itemKindSchema>

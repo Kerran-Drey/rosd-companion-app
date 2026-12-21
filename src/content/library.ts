@@ -8,6 +8,7 @@ import type {
   Injury,
   Item,
   Limitation,
+  QuickRule,
   RangerClass,
   TableName,
   Trait,
@@ -39,6 +40,8 @@ export interface Library {
   packs: string[]
   /** Traits that only members of a class that has them can take. */
   classOnlyTraits: Set<string>
+  /** Rules reminders from every pack, in load order (a later pack replaces the same id). */
+  quickRules: QuickRule[]
 }
 
 function indexTable<T extends { id: string; nameHash: string }>(entries: T[]): TableIndex<T> {
@@ -60,7 +63,9 @@ export function buildLibrary(packs: ContentPack[]): Library {
     [K in TableName]: EntryOf[K][]
   }
   let rules: RulesTables | undefined
+  const quickRules = new Map<string, QuickRule>()
   for (const pack of packs) {
+    for (const q of pack.quickRules ?? []) quickRules.set(q.id, q)
     for (const t of TABLES) {
       ;(merged[t] as unknown[]).push(...(pack[t] as unknown[]))
     }
@@ -69,7 +74,7 @@ export function buildLibrary(packs: ContentPack[]): Library {
   const tables = Object.fromEntries(
     TABLES.map((t) => [t, indexTable(merged[t] as { id: string; nameHash: string }[])]),
   ) as unknown as Library['tables']
-  return { tables, rules, packs: packs.map((p) => p.id), classOnlyTraits: classOnlyTraits(tables) }
+  return { tables, rules, packs: packs.map((p) => p.id), classOnlyTraits: classOnlyTraits(tables), quickRules: [...quickRules.values()] }
 }
 
 /**

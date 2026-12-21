@@ -212,3 +212,30 @@ input.used { flex: none; }
 .enemy .stepper { border: 0; }
 .sheet-head .portrait-edit { flex-direction: column; gap: 0; }
 .sheet-head .portrait-edit .link { font-size: 0.8rem; min-height: 24px; }
+
+/* --- Ranger colour schemes ------------------------------------------------- */
+.themed { --accent: var(--theme-accent-light); --paper: var(--theme-tint-light); background: var(--paper); }
+@media (prefers-color-scheme: dark) {
+  .themed { --accent: var(--theme-accent-dark); --paper: var(--theme-tint-dark); }
+}
+.editor.themed { margin: 0 -16px; padding: 0 16px 16px; border-top: 4px solid var(--accent); }
+@media (max-width: 480px) { .editor.themed { margin: 0 -10px; padding: 0 10px 16px; } }
+.editor.themed .bp-bar { border-top: 3px solid var(--accent); }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch { display: grid; justify-items: center; gap: 2px; border: 0; background: none; padding: 2px; font-size: 0.8rem; color: var(--muted); min-height: 0; }
+.swatch span:first-child { width: 40px; height: 40px; border-radius: 50%; border: 3px solid var(--card); box-shadow: 0 0 0 1px var(--line); }
+.swatch[aria-pressed='true'] { color: var(--ink); font-weight: 600; background: none; }
+.swatch[aria-pressed='true'] span:first-child { box-shadow: 0 0 0 3px var(--ink); }
+.ranger-card { border-left: 5px solid var(--accent) !important; }
+.note { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: var(--card); border: 1px solid var(--danger); color: var(--danger); font-weight: 600; }
+fieldset.plain { border: 0; padding: 0; margin: 0; } fieldset.plain legend { padding: 0; margin-bottom: 6px; }
+.rules { display: grid; gap: 6px; }
+.rule { margin: 0; }
+.rule summary { font-weight: 600; min-height: 32px; }
+.rule-body { white-space: pre-wrap; margin: 8px 0; }
+code { font-size: 0.9em; background: var(--paper); padding: 1px 4px; border-radius: 4px; }
+.main-nav button { padding: 6px 8px; }
+@media (max-width: 480px) {
+  .main-nav { overflow: visible; gap: 4px; }
+  .main-nav button { flex: 1 1 0; min-width: 0; padding: 6px 2px; font-size: 0.85rem; white-space: nowrap; }
+}

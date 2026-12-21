@@ -1,5 +1,6 @@
 import type { Library } from '../content/library.ts'
 import type { Companion } from '../content/schema.ts'
+import { POISON_NOTE } from './ranger.ts'
 import type { RulesTables } from './rules.ts'
 import type { Stats, Warning } from './types.ts'
 
@@ -9,6 +10,8 @@ export interface CompanionState {
   companionId: string
   injuries: string[]
   diseased: boolean
+  /** One action per activation; see POISON_NOTE. */
+  poisoned?: boolean
   badlyWounded: boolean
   /** Hunger level shared with the ranger. */
   hunger: number
@@ -48,6 +51,10 @@ export function computeCompanion(state: CompanionState, lib: Library, rules: Rul
     for (const hook of injury?.hooks ?? []) {
       for (const [k, v] of Object.entries(rules.injuryEffects[hook] ?? {})) add(k as keyof Stats, v ?? 0)
     }
+  }
+  if (state.poisoned) {
+    for (const [k, v] of Object.entries(rules.conditions.poisoned ?? {})) add(k as keyof Stats, v ?? 0)
+    warnings.push({ code: 'condition.poisoned', message: POISON_NOTE })
   }
   if (state.diseased) {
     for (const [k, v] of Object.entries(rules.conditions.companionDiseased)) add(k as keyof Stats, v ?? 0)

@@ -24,6 +24,14 @@ describe('ranger storage', () => {
     expect(back.companions).toEqual(r.companions)
   })
 
+  it('upgrades the old combined poison-or-disease flag to diseased', () => {
+    const r = newRanger('Old')
+    const old = JSON.parse(rangerToJson(r))
+    old.ranger.build.conditions = { poisonedOrDiseased: true, badlyWounded: false, hunger: 1 }
+    const back = parseRangerJson(JSON.stringify(old))
+    expect(back.build.conditions).toEqual({ poisoned: false, diseased: true, badlyWounded: false, hunger: 1 })
+  })
+
   it('rejects other files', () => {
     expect(() => parseRangerJson('{"format":"something-else"}')).toThrow('Not a ranger file.')
   })

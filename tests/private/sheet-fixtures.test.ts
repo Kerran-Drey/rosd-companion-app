@@ -13,6 +13,7 @@ import { buildLibrary } from '../../src/content/library.ts'
 import { hashName } from '../../src/content/names.ts'
 import { contentPackSchema } from '../../src/content/schema.ts'
 import { computeRanger, formatWithDamage, type RangerBuild } from '../../src/engine/ranger.ts'
+import { upgradeConditions } from '../../src/storage/rangers.ts'
 
 const dir = join(import.meta.dirname, '../../fixtures/private')
 const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.ranger.json')) : []
@@ -41,7 +42,7 @@ describe.skipIf(files.length === 0)('private sheet fixtures', () => {
         knivesInBelt: 0,
         scrollsInBag: 0,
         injuries: await Promise.all(b.injuries.map((n: string) => id('injury', n))),
-        conditions: b.conditions,
+        conditions: upgradeConditions(b.conditions) as RangerBuild['conditions'],
         levels: b.levels,
       }
       const sheet = computeRanger(build, fx.context, lib, rules)

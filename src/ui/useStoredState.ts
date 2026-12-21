@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { loadState, saveState } from '../storage/db.ts'
-import type { CampaignState, CurrentScenario } from '../storage/table.ts'
-
-type Values = { campaign: CampaignState; currentScenario: CurrentScenario }
+import { loadState, saveState, type StateValue as Values } from '../storage/db.ts'
 
 const SAVE_DELAY_MS = 300
 

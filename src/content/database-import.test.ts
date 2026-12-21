@@ -143,3 +143,20 @@ describe('Database tab import', () => {
     expect(a.pack.items[0].id).toBe(b.pack.items[0].id)
   })
 })
+
+describe('quick rules columns', () => {
+  it('reads optional rules reminders, carrying the section down', async () => {
+    const text = [
+      'ITEM LIST,Heroic Abilities & Spells,Traits,Classes,Quick Rule Section,Quick Rule,Quick Rule Text',
+      ',,,,Turn,Wake up,Everyone yawns.',
+      ',,,,,Stretch,"Then, they stretch."',
+      ',,,,Fights,Bonk,',
+    ].join('\n')
+    const { pack } = await importDatabaseCsv(text)
+    expect(pack.quickRules.map((q) => [q.section, q.title, q.body])).toEqual([
+      ['Turn', 'Wake up', 'Everyone yawns.'],
+      ['Turn', 'Stretch', 'Then, they stretch.'],
+      ['Fights', 'Bonk', ''],
+    ])
+  })
+})

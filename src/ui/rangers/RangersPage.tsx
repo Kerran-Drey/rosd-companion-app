@@ -11,6 +11,7 @@ import { LevelsView } from './LevelsView.tsx'
 import { SheetView } from './SheetView.tsx'
 import type { EditorProps } from './shared.ts'
 import { Portrait } from '../Portrait.tsx'
+import { themeStyle } from '../themes.ts'
 
 type View = 'sheet' | 'build' | 'levels' | 'companions'
 const VIEWS: [View, string][] = [
@@ -87,7 +88,7 @@ export function RangersPage({ library, rangers }: { library: LibraryState; range
           {rangers.rangers.map((r) => {
             const s = computeRanger(r.build, { players: r.players, campaignXp: r.campaignXp }, lib, rules)
             return (
-              <li key={r.id}>
+              <li key={r.id} className="ranger-card themed" style={themeStyle(r.theme)}>
                 <button type="button" className="ranger-open" onClick={() => setOpenId(r.id)}>
                   <Portrait src={r.portrait} name={r.build.name} size={48} />
                   <span className="ranger-open-text">
@@ -136,7 +137,7 @@ function RangerEditor({
   const props: EditorProps = { record, sheet, lib, rules, setRecord, setBuild }
 
   return (
-    <section className="editor">
+    <section className="editor themed" style={themeStyle(record.theme)}>
       <div className="editor-head">
         <button type="button" onClick={onClose} aria-label="Back to rangers">
           ‹ Rangers

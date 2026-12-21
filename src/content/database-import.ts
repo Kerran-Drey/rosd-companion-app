@@ -12,6 +12,7 @@ import type {
   Item,
   ItemKind,
   Limitation,
+  QuickRule,
   RangerClass,
   TableName,
   Trait,
@@ -77,6 +78,10 @@ export const HEADERS = {
   enemyMove: 'Enemy Move',
   enemyTraits: 'Enemy Traits',
   enemyXp: 'Enemy XP',
+  // Optional: rules reminders for the Quick rules tab.
+  quickRuleSection: 'Quick Rule Section',
+  quickRuleTitle: 'Quick Rule',
+  quickRuleText: 'Quick Rule Text',
 } as const
 
 export const CLASS_TRAIT_HEADERS = ['Class Trait 1', 'Class Trait 2', 'Class Trait 3', 'Class Trait 4', 'Class Trait 5', 'Class Trait 6']
@@ -458,6 +463,16 @@ export async function importDatabaseRows(
     })
   })
 
+  // Quick rules (optional columns)
+  const quickRules = new Map<string, QuickRule>()
+  let lastSection = ''
+  await each(sheet.col(HEADERS.quickRuleTitle), async (r, raw) => {
+    const section = text(sheet.cell(r, sheet.col(HEADERS.quickRuleSection))) ?? lastSection
+    lastSection = section
+    const id = `rule:${await hashName(`${section}/${raw}`)}`
+    quickRules.set(id, { id, section, title: raw, body: text(sheet.cell(r, sheet.col(HEADERS.quickRuleText))) ?? '', source })
+  })
+
   const pack = contentPackSchema.parse({
     format: 'rosd-companion/content-pack@1',
     id: packId,
@@ -472,6 +487,7 @@ export async function importDatabaseRows(
     injuries: [...injuries.values()],
     companions: [...companions.values()],
     enemies: [...enemies.values()],
+    quickRules: [...quickRules.values()],
   })
   const counts = {
     items: pack.items.length,
