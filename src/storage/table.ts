@@ -31,3 +31,10 @@ export type CurrentScenario = z.infer<typeof currentScenarioSchema>
 
 export const emptyCampaign = (): CampaignState => ({ highestLevel: 0, currentXp: 0, scenarios: [] })
 export const emptyScenario = (): CurrentScenario => ({ title: '', notes: '', enemies: [], extraXp: [], addedToCampaign: false })
+
+/** The player's own rules reminders, typed in on the device. */
+export const quickNotesSchema = z.array(
+  z.object({ id: z.string().min(1), section: z.string(), title: z.string(), body: z.string() }),
+)
+export type QuickNotes = z.infer<typeof quickNotesSchema>
+export const emptyQuickNotes = (): QuickNotes => []

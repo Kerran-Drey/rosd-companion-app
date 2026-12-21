@@ -2,7 +2,14 @@ import Dexie, { type EntityTable } from 'dexie'
 import type { ContentPack } from '../content/schema.ts'
 import { contentPackSchema } from '../content/schema.ts'
 import { rangerRecordSchema, type RangerRecord } from './rangers.ts'
-import { campaignStateSchema, currentScenarioSchema, type CampaignState, type CurrentScenario } from './table.ts'
+import {
+  campaignStateSchema,
+  currentScenarioSchema,
+  quickNotesSchema,
+  type CampaignState,
+  type CurrentScenario,
+  type QuickNotes,
+} from './table.ts'
 
 /**
  * Local storage. Content packs never leave the device: they are built from
@@ -77,9 +84,9 @@ export async function deleteRanger(id: string, database: CompanionDb = db): Prom
   await database.rangers.delete(id)
 }
 
-const STATE_SCHEMAS = { campaign: campaignStateSchema, currentScenario: currentScenarioSchema }
+const STATE_SCHEMAS = { campaign: campaignStateSchema, currentScenario: currentScenarioSchema, quickNotes: quickNotesSchema }
 type StateKey = keyof typeof STATE_SCHEMAS
-type StateValue = { campaign: CampaignState; currentScenario: CurrentScenario }
+export type StateValue = { campaign: CampaignState; currentScenario: CurrentScenario; quickNotes: QuickNotes }
 
 /** Read a stored state record, or undefined when missing or unreadable. */
 export async function loadState<K extends StateKey>(key: K, database: CompanionDb = db): Promise<StateValue[K] | undefined> {

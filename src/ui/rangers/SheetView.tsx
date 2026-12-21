@@ -1,4 +1,4 @@
-import { formatWithDamage } from '../../engine/ranger.ts'
+import { POISON_NOTE, formatWithDamage } from '../../engine/ranger.ts'
 import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, STAT_LABELS, type StatKey } from '../../engine/types.ts'
 import { Entry, Picker, Stepper, Toggle, Warnings } from '../components.tsx'
 import { fmt } from '../util.ts'
@@ -53,6 +53,11 @@ export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: Ed
         </div>
       </div>
 
+      {cond.poisoned && (
+        <p className="note" role="note">
+          {POISON_NOTE}
+        </p>
+      )}
       <div className="stats">{STAT_KEYS.map(statCell)}</div>
 
       <div className="card health">
@@ -74,9 +79,14 @@ export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: Ed
       <h3>Conditions</h3>
       <div className="stack">
         <Toggle
-          label="Poisoned or diseased"
-          checked={cond.poisonedOrDiseased}
-          onChange={(v) => setBuild((b) => ({ ...b, conditions: { ...b.conditions, poisonedOrDiseased: v } }))}
+          label="Poisoned"
+          checked={cond.poisoned}
+          onChange={(v) => setBuild((b) => ({ ...b, conditions: { ...b.conditions, poisoned: v } }))}
+        />
+        <Toggle
+          label="Diseased"
+          checked={cond.diseased}
+          onChange={(v) => setBuild((b) => ({ ...b, conditions: { ...b.conditions, diseased: v } }))}
         />
         <Toggle
           label="Badly wounded"
@@ -140,7 +150,7 @@ export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: Ed
       <h3>Notes</h3>
       <textarea rows={4} value={play.notes} onChange={(e) => setPlay({ notes: e.target.value })} aria-label="Notes" />
 
-      <Warnings warnings={sheet.warnings} />
+      <Warnings warnings={sheet.warnings.filter((w) => w.code !== 'condition.poisoned')} />
     </div>
   )
 }

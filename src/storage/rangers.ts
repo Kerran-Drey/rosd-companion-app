@@ -9,6 +9,16 @@ import { IMPROVABLE_STATS, SKILL_KEYS, STAT_KEYS } from '../engine/types.ts'
  * and can be shared with a player who imported the same books.
  */
 
+/**
+ * Rangers saved before poison and disease were split had one flag; its stat
+ * effect was the disease one, so it becomes "diseased".
+ */
+export function upgradeConditions(c: unknown): unknown {
+  if (!c || typeof c !== 'object' || !('poisonedOrDiseased' in c)) return c
+  const { poisonedOrDiseased, ...rest } = c as Record<string, unknown>
+  return { poisoned: false, diseased: !!poisonedOrDiseased, ...rest }
+}
+
 const skills = z.partialRecord(z.enum(SKILL_KEYS), z.number())
 
 const levelChoice = z.discriminatedUnion('kind', [
@@ -37,11 +47,15 @@ export const buildSchema = z.object({
   knivesInBelt: z.number().int().min(0),
   scrollsInBag: z.number().int().min(0),
   injuries: z.array(z.string()),
-  conditions: z.object({
-    poisonedOrDiseased: z.boolean(),
-    badlyWounded: z.boolean(),
-    hunger: z.number().int().min(0),
-  }),
+  conditions: z.preprocess(
+    upgradeConditions,
+    z.object({
+      poisoned: z.boolean(),
+      diseased: z.boolean(),
+      badlyWounded: z.boolean(),
+      hunger: z.number().int().min(0),
+    }),
+  ),
   levels: z.array(levelChoice),
 })
 
@@ -50,6 +64,7 @@ export const companionStateSchema = z.object({
   companionId: z.string(),
   injuries: z.array(z.string()),
   diseased: z.boolean(),
+  poisoned: z.boolean().default(false),
   badlyWounded: z.boolean(),
   hunger: z.number().int().min(0),
   progression: z.partialRecord(z.enum(STAT_KEYS), z.number()),
@@ -81,6 +96,8 @@ export const rangerRecordSchema = z.object({
   play: playStateSchema.default({ wounds: 0, usesSpent: [], notes: '', usedAbilities: [] }),
   /** A small picture as a data URL, chosen by the player. */
   portrait: z.string().optional(),
+  /** Colour scheme id (see ui/themes.ts). */
+  theme: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })
@@ -119,6 +136,7 @@ export function newCompanion(companionId: string, name: string): CompanionRecord
     companionId,
     injuries: [],
     diseased: false,
+    poisoned: false,
     badlyWounded: false,
     hunger: 0,
     progression: {},

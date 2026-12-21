@@ -26,6 +26,7 @@ function download(name: string, text: string) {
 
 function counts(pack: ContentPack): string {
   const parts = TABLES.filter((t) => pack[t].length > 0).map((t) => `${pack[t].length} ${TABLE_LABELS[t].toLowerCase()}`)
+  if (pack.quickRules.length) parts.push(`${pack.quickRules.length} quick rules`)
   if (pack.rules) parts.push('rules tables')
   return parts.join(', ') || 'empty'
 }

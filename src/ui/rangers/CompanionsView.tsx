@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { companionBudget, computeCompanion } from '../../engine/companion.ts'
+import { POISON_NOTE } from '../../engine/ranger.ts'
 import { STAT_KEYS, STAT_LABELS } from '../../engine/types.ts'
 import { newCompanion, type CompanionRecord } from '../../storage/rangers.ts'
 import { ConfirmButton, Picker, Stepper, Toggle, Warnings } from '../components.tsx'
@@ -89,6 +90,8 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord }: EditorP
                   onChange={(v) => setCompanion(n, (x) => ({ ...x, wounds: Math.max(0, health - v) }))}
                 />
               )}
+              <Toggle label="Poisoned" checked={c.poisoned} onChange={(v) => setCompanion(n, (x) => ({ ...x, poisoned: v }))} />
+              {c.poisoned && <p className="note">{POISON_NOTE}</p>}
               <Toggle label="Diseased" checked={c.diseased} onChange={(v) => setCompanion(n, (x) => ({ ...x, diseased: v }))} />
               <Toggle label="Badly wounded" checked={c.badlyWounded} onChange={(v) => setCompanion(n, (x) => ({ ...x, badlyWounded: v }))} />
               <Stepper label="Hunger" value={c.hunger} onChange={(v) => setCompanion(n, (x) => ({ ...x, hunger: v }))} />
@@ -140,7 +143,7 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord }: EditorP
                   ))}
                 </ul>
               )}
-              <Warnings warnings={cs.warnings} />
+              <Warnings warnings={cs.warnings.filter((w) => w.code !== 'condition.poisoned')} />
               <ConfirmButton onConfirm={() => setRecord((r) => ({ ...r, companions: r.companions.filter((_, k) => k !== n) }))}>
                 Dismiss companion
               </ConfirmButton>

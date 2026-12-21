@@ -48,6 +48,11 @@ for (const t of TABLES) {
   }
 }
 
+for (const q of pack.quickRules) {
+  if (q.title.length >= 12) needles.add(q.title)
+  if (q.body.length >= 30) needles.add(q.body.slice(0, 60))
+}
+
 function files(dir: string): string[] {
   if (!statSync(dir).isDirectory()) return [dir]
   return readdirSync(dir).flatMap((f) => {

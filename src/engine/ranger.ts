@@ -29,7 +29,10 @@ export type LevelChoice =
   | { kind: 'none' }
 
 export interface RangerConditions {
-  poisonedOrDiseased: boolean
+  /** One action per activation; no stat change. Lasts until healed or the scenario ends. */
+  poisoned: boolean
+  /** Stat penalties from the rules tables for the whole scenario. */
+  diseased: boolean
   badlyWounded: boolean
   /** Hunger level, 0 when fed. */
   hunger: number
@@ -139,6 +142,14 @@ function lookup<T>(index: Map<string, T>, ids: string[], kind: string, warnings:
     else warnings.push({ code: 'content.missing', message: `Unknown ${kind} "${id}". Import the book it comes from.` })
   }
   return out
+}
+
+/** What poison does at the table: the game rule in the app's own words. */
+export const POISON_NOTE = 'Poisoned: at most one action per activation, until healed back to starting Health or the scenario ends.'
+
+/** Stat effect of disease. Older rules files only have the combined entry. */
+export function diseaseEffect(rules: RulesTables): StatDelta {
+  return rules.conditions.diseased ?? rules.conditions.poisonedOrDiseased ?? {}
 }
 
 const ALTERNATIVES: Record<LevelBonus, LevelChoice['kind'][]> = {
@@ -381,13 +392,11 @@ export function computeRanger(build: RangerBuild, ctx: RangerContext, lib: Libra
     for (const hook of injury.hooks) addDelta(stats, rules.injuryEffects[hook])
   }
   const cond = build.conditions
-  if (cond.poisonedOrDiseased) {
-    addDelta(stats, rules.conditions.poisonedOrDiseased)
-    warnings.push({
-      code: 'condition.poisoned',
-      message: 'Poisoned or diseased: one action per activation until the end of the scenario or healed.',
-    })
+  if (cond.poisoned) {
+    addDelta(stats, rules.conditions.poisoned)
+    warnings.push({ code: 'condition.poisoned', message: POISON_NOTE })
   }
+  if (cond.diseased) addDelta(stats, diseaseEffect(rules))
   if (cond.badlyWounded) addDelta(stats, rules.conditions.badlyWounded)
   if (cond.hunger > 0) {
     const per = traitActive('endureHardship')
@@ -488,7 +497,7 @@ export function emptyBuild(name = ''): RangerBuild {
     knivesInBelt: 0,
     scrollsInBag: 0,
     injuries: [],
-    conditions: { poisonedOrDiseased: false, badlyWounded: false, hunger: 0 },
+    conditions: { poisoned: false, diseased: false, badlyWounded: false, hunger: 0 },
     levels: [],
   }
 }

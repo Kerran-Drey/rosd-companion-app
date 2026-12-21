@@ -45,6 +45,15 @@ and spells as they use them, and add portraits for rangers and companions
 with a class) are never offered to other rangers; a pack can also mark a
 trait with `classOnly`.
 
+Each ranger can have its own colour scheme (Build, step 1). Poisoned and
+diseased are separate conditions: poison shows a reminder that the figure gets
+one action per activation, and disease applies the stat effect from the rules
+tables (`conditions.diseased`, or the older combined `poisonedOrDiseased`).
+
+The **Rules** tab shows quick rules reminders. The app ships none: they come
+from optional `Quick Rule Section`, `Quick Rule` and `Quick Rule Text` columns
+in the Database tab, or the player types them in and can export them as a pack.
+
 The **Scenario** tab holds the scenario being played: the enemies on the
 table with their stat lines and defeat counters, other XP, and notes. One
 button adds the total to the next empty row of the campaign log (and,

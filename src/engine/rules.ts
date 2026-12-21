@@ -111,7 +111,12 @@ export const rulesTablesSchema = z.object({
   /** Skill bonuses granted by traits, keyed by hook id. */
   traitSkillBonuses: z.record(hookId, skillDelta),
   conditions: z.object({
-    poisonedOrDiseased: statDelta,
+    /** Older rules files: one entry for both conditions, used as the disease effect. */
+    poisonedOrDiseased: statDelta.optional(),
+    /** Stat effect of disease. */
+    diseased: statDelta.optional(),
+    /** Stat effect of poison, if any (the rule itself limits actions). */
+    poisoned: statDelta.optional(),
     /** A diseased companion (the sheet tracked this separately from the ranger). */
     companionDiseased: statDelta,
     badlyWounded: statDelta,

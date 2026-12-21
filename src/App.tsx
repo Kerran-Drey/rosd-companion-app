@@ -3,16 +3,18 @@ import { CampaignPage } from './ui/CampaignPage.tsx'
 import { LibraryPage } from './ui/LibraryPage.tsx'
 import { RangersPage } from './ui/rangers/RangersPage.tsx'
 import { ScenarioPage } from './ui/ScenarioPage.tsx'
-import { emptyCampaign, emptyScenario } from './storage/table.ts'
+import { emptyCampaign, emptyQuickNotes, emptyScenario } from './storage/table.ts'
+import { RulesPage } from './ui/RulesPage.tsx'
 import { useLibrary } from './ui/useLibrary.ts'
 import { useRangers } from './ui/useRangers.ts'
 import { useStoredState } from './ui/useStoredState.ts'
 
-type Tab = 'rangers' | 'scenario' | 'campaign' | 'library'
+type Tab = 'rangers' | 'scenario' | 'campaign' | 'rules' | 'library'
 const TABS: [Tab, string][] = [
   ['rangers', 'Rangers'],
   ['scenario', 'Scenario'],
   ['campaign', 'Campaign'],
+  ['rules', 'Rules'],
   ['library', 'Content'],
 ]
 
@@ -21,6 +23,7 @@ export default function App() {
   const rangers = useRangers()
   const [campaign, setCampaign] = useStoredState('campaign', emptyCampaign)
   const [scenario, setScenario] = useStoredState('currentScenario', emptyScenario)
+  const [notes, setNotes] = useStoredState('quickNotes', emptyQuickNotes)
   const [chosen, setTab] = useState<Tab>()
   // Open on the rangers when rules are already loaded, otherwise on the library.
   const tab: Tab = chosen ?? (state.startedWithRules ? 'rangers' : 'library')
@@ -45,6 +48,8 @@ export default function App() {
           <LibraryPage state={state} />
         ) : tab === 'campaign' ? (
           <CampaignPage state={state} campaign={campaign} setCampaign={setCampaign} />
+        ) : tab === 'rules' ? (
+          <RulesPage state={state} notes={notes} setNotes={setNotes} />
         ) : tab === 'scenario' ? (
           <ScenarioPage state={state} scenario={scenario} setScenario={setScenario} setCampaign={setCampaign} rangers={rangers} />
         ) : (

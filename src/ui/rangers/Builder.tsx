@@ -3,6 +3,7 @@ import { hasHook } from '../../content/library.ts'
 import { IMPROVABLE_STATS, SKILL_KEYS, SKILL_LABELS, STAT_LABELS } from '../../engine/types.ts'
 import { Entry, Picker, Stepper, Toggle } from '../components.tsx'
 import { GearEditor } from './Gear.tsx'
+import { ThemePicker } from './ThemePicker.tsx'
 import { fmt } from '../util.ts'
 import {
   abilityTags,
@@ -99,6 +100,7 @@ function Background({ record, sheet, lib, rules, setRecord, setBuild }: EditorPr
           A standard ranger has {fmt(rules.creation.buildPoints)} build points.
         </p>
       )}
+      <ThemePicker value={record.theme} onChange={(theme) => setRecord((r) => ({ ...r, theme }))} />
       <Stepper
         label="Starting level"
         value={b.startingLevel}
