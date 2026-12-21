@@ -1,0 +1,137 @@
+import { z } from 'zod'
+import { emptyBuild, type RangerBuild } from '../engine/ranger.ts'
+import type { CompanionState } from '../engine/companion.ts'
+import { IMPROVABLE_STATS, SKILL_KEYS, STAT_KEYS } from '../engine/types.ts'
+
+/**
+ * A saved ranger: the player's choices plus what changes at the table.
+ * Content is referenced by id only, so a ranger file carries no book text
+ * and can be shared with a player who imported the same books.
+ */
+
+const skills = z.partialRecord(z.enum(SKILL_KEYS), z.number())
+
+const levelChoice = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('skills'), skills }),
+  z.object({ kind: z.literal('stats'), stat: z.enum(IMPROVABLE_STATS) }),
+  z.object({ kind: z.literal('recruitment') }),
+  z.object({ kind: z.literal('heroic'), abilityId: z.string() }),
+  z.object({ kind: z.literal('trait'), traitId: z.string() }),
+  z.object({ kind: z.literal('buyOffLimitation'), limitationId: z.string() }),
+  z.object({ kind: z.literal('none') }),
+])
+
+export const buildSchema = z.object({
+  name: z.string(),
+  startingLevel: z.number().int().min(0),
+  classId: z.string().optional(),
+  statBuildPoints: z.partialRecord(z.enum(IMPROVABLE_STATS), z.number()),
+  skillPoints: skills,
+  abilityIds: z.array(z.string()),
+  traitIds: z.array(z.string()),
+  limitationIds: z.array(z.string()),
+  recruitmentBuildPoints: z.number(),
+  items: z.array(z.string()),
+  favouredWeaponId: z.string().optional(),
+  favouredEquipmentId: z.string().optional(),
+  knivesInBelt: z.number().int().min(0),
+  scrollsInBag: z.number().int().min(0),
+  injuries: z.array(z.string()),
+  conditions: z.object({
+    poisonedOrDiseased: z.boolean(),
+    badlyWounded: z.boolean(),
+    hunger: z.number().int().min(0),
+  }),
+  levels: z.array(levelChoice),
+})
+
+export const companionStateSchema = z.object({
+  name: z.string(),
+  companionId: z.string(),
+  injuries: z.array(z.string()),
+  diseased: z.boolean(),
+  badlyWounded: z.boolean(),
+  hunger: z.number().int().min(0),
+  progression: z.partialRecord(z.enum(STAT_KEYS), z.number()),
+  hardy: z.boolean(),
+  /** Health lost in the current scenario. */
+  wounds: z.number().int().min(0).default(0),
+})
+
+export const playStateSchema = z.object({
+  /** Health lost in the current scenario. */
+  wounds: z.number().int().min(0).default(0),
+  /** Uses spent per item, by slot position. */
+  usesSpent: z.array(z.number().int().min(0)).default([]),
+  notes: z.string().default(''),
+})
+
+export const rangerRecordSchema = z.object({
+  id: z.string().min(1),
+  build: buildSchema,
+  /** Players in the party, for recruitment points. */
+  players: z.number().int().min(1),
+  /** XP the ranger has earned in the campaign so far. */
+  campaignXp: z.number().min(0),
+  companions: z.array(companionStateSchema).default([]),
+  play: playStateSchema.default({ wounds: 0, usesSpent: [], notes: '' }),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export type RangerRecord = z.infer<typeof rangerRecordSchema>
+export type CompanionRecord = z.infer<typeof companionStateSchema>
+export type PlayState = z.infer<typeof playStateSchema>
+
+// The stored shapes must stay assignable to the engine's.
+const _buildCheck: (b: z.infer<typeof buildSchema>) => RangerBuild = (b) => b
+const _companionCheck: (c: CompanionRecord) => CompanionState = (c) => c
+void _buildCheck
+void _companionCheck
+
+function newId(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `r-${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
+export function newRanger(name: string, players = 1): RangerRecord {
+  const now = new Date().toISOString()
+  return {
+    id: newId(),
+    build: emptyBuild(name),
+    players,
+    campaignXp: 0,
+    companions: [],
+    play: { wounds: 0, usesSpent: [], notes: '' },
+    createdAt: now,
+    updatedAt: now,
+  }
+}
+
+export function newCompanion(companionId: string, name: string): CompanionRecord {
+  return {
+    name,
+    companionId,
+    injuries: [],
+    diseased: false,
+    badlyWounded: false,
+    hunger: 0,
+    progression: {},
+    hardy: false,
+    wounds: 0,
+  }
+}
+
+const FILE_FORMAT = 'rosd-companion/ranger@1'
+
+export function rangerToJson(r: RangerRecord): string {
+  return JSON.stringify({ format: FILE_FORMAT, ranger: r }, null, 2)
+}
+
+/** Read a ranger file. The import gets a fresh id so it never overwrites a ranger by accident. */
+export function parseRangerJson(text: string): RangerRecord {
+  const data = JSON.parse(text)
+  if (data?.format !== FILE_FORMAT) throw new Error('Not a ranger file.')
+  const r = rangerRecordSchema.parse(data.ranger)
+  const now = new Date().toISOString()
+  return { ...r, id: newId(), createdAt: now, updatedAt: now }
+}

@@ -1,0 +1,161 @@
+import { useCallback, useState } from 'react'
+import { computeRanger, type RangerBuild } from '../../engine/ranger.ts'
+import { newRanger, parseRangerJson, rangerToJson, type RangerRecord } from '../../storage/rangers.ts'
+import { ConfirmButton } from '../components.tsx'
+import { download } from '../util.ts'
+import type { LibraryState } from '../useLibrary.ts'
+import type { RangersState } from '../useRangers.ts'
+import { Builder } from './Builder.tsx'
+import { CompanionsView } from './CompanionsView.tsx'
+import { LevelsView } from './LevelsView.tsx'
+import { SheetView } from './SheetView.tsx'
+import type { EditorProps } from './shared.ts'
+
+type View = 'sheet' | 'build' | 'levels' | 'companions'
+const VIEWS: [View, string][] = [
+  ['sheet', 'Sheet'],
+  ['build', 'Build'],
+  ['levels', 'Levels'],
+  ['companions', 'Companions'],
+]
+
+export function RangersPage({ library, rangers }: { library: LibraryState; rangers: RangersState }) {
+  const [openId, setOpenId] = useState<string>()
+  const [message, setMessage] = useState<string>()
+  const lib = library.library
+  const rules = lib.rules
+
+  if (!rules) {
+    return (
+      <section>
+        <h2>Rangers</h2>
+        <p>Load your rules tables in the Content tab first. Build points, XP costs and slots come from your own rulebook.</p>
+      </section>
+    )
+  }
+
+  const open = rangers.rangers.find((r) => r.id === openId)
+  if (open) {
+    return <RangerEditor key={open.id} record={open} library={library} rangers={rangers} onClose={() => setOpenId(undefined)} />
+  }
+
+  async function create() {
+    const r = newRanger('')
+    await rangers.add(r)
+    setOpenId(r.id)
+  }
+
+  async function importFile(file: File) {
+    try {
+      const r = parseRangerJson(await file.text())
+      await rangers.add(r)
+      setMessage(`Imported ${r.build.name || 'a ranger'}.`)
+    } catch (e) {
+      setMessage(`Could not read ${file.name}: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+
+  return (
+    <section>
+      <h2>Rangers</h2>
+      <div className="importers">
+        <button type="button" className="primary" onClick={() => void create()}>
+          New ranger
+        </button>
+        <label className="file">
+          <span>Import ranger (.json)</span>
+          <input
+            type="file"
+            accept=".json,application/json,application/octet-stream,text/plain"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) void importFile(f)
+              e.target.value = ''
+            }}
+          />
+        </label>
+      </div>
+      {message && <p role="status">{message}</p>}
+      {rangers.error && <p role="alert">Storage error: {rangers.error}</p>}
+      {rangers.loading ? (
+        <p>Loading…</p>
+      ) : rangers.rangers.length === 0 ? (
+        <p className="muted">No rangers yet. Start one with New ranger.</p>
+      ) : (
+        <ul className="packs">
+          {rangers.rangers.map((r) => {
+            const s = computeRanger(r.build, { players: r.players, campaignXp: r.campaignXp }, lib, rules)
+            return (
+              <li key={r.id}>
+                <button type="button" className="ranger-open" onClick={() => setOpenId(r.id)}>
+                  <strong>{r.build.name || 'Unnamed ranger'}</strong>
+                  <span className="muted">
+                    Level {s.level}
+                    {s.className ? ` · ${s.className}` : ''}
+                    {r.companions.length ? ` · ${r.companions.length} companion${r.companions.length === 1 ? '' : 's'}` : ''}
+                  </span>
+                </button>
+                <div className="actions">
+                  <button type="button" onClick={() => download(`${(r.build.name || 'ranger').replace(/[^a-z0-9]+/gi, '-')}.ranger.json`, rangerToJson(r))}>
+                    Export
+                  </button>
+                  <ConfirmButton onConfirm={() => void rangers.remove(r.id)}>Delete</ConfirmButton>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <p className="muted">Rangers are saved on this device. A ranger file holds only ids and your choices, so it is safe to share.</p>
+    </section>
+  )
+}
+
+function RangerEditor({
+  record,
+  library,
+  rangers,
+  onClose,
+}: {
+  record: RangerRecord
+  library: LibraryState
+  rangers: RangersState
+  onClose: () => void
+}) {
+  const [view, setView] = useState<View>(record.build.name ? 'sheet' : 'build')
+  const lib = library.library
+  const rules = lib.rules!
+  const { update } = rangers
+  const setRecord = useCallback((f: (r: RangerRecord) => RangerRecord) => update(f(record)), [update, record])
+  const setBuild = useCallback((f: (b: RangerBuild) => RangerBuild) => update({ ...record, build: f(record.build) }), [update, record])
+  const sheet = computeRanger(record.build, { players: record.players, campaignXp: record.campaignXp }, lib, rules)
+  const props: EditorProps = { record, sheet, lib, rules, setRecord, setBuild }
+
+  return (
+    <section className="editor">
+      <div className="editor-head">
+        <button type="button" onClick={onClose} aria-label="Back to rangers">
+          ‹ Rangers
+        </button>
+        <div className="editor-title">
+          <h2>{record.build.name || 'New ranger'}</h2>
+          <span className="muted">
+            Level {sheet.level}
+            {sheet.className ? ` · ${sheet.className}` : ''}
+          </span>
+        </div>
+      </div>
+      <nav className="tabs" aria-label="Ranger views">
+        {VIEWS.map(([v, label]) => (
+          <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
+            {label}
+          </button>
+        ))}
+      </nav>
+      {view === 'sheet' && <SheetView {...props} />}
+      {view === 'build' && <Builder {...props} />}
+      {view === 'levels' && <LevelsView {...props} />}
+      {view === 'companions' && <CompanionsView {...props} />}
+    </section>
+  )
+}
