@@ -79,6 +79,13 @@ export interface BuildPointBreakdown {
   remaining: number
 }
 
+/** A class's innate ability, with the full entry when the library has it. */
+export interface ClassAbility {
+  name: string
+  description?: string
+  ability?: Ability
+}
+
 export interface DamageModifiers {
   fight: number
   shoot: number
@@ -100,6 +107,10 @@ export interface RangerSheet {
   traits: Trait[]
   limitations: Limitation[]
   boughtOffLimitations: Limitation[]
+  /** Innate spells and abilities the class grants. */
+  classAbilities: ClassAbility[]
+  /** Ids of the traits that come with the class. */
+  classTraitIds: string[]
   items: Item[]
   slots: SlotResult
   recruitment: RecruitmentResult
@@ -135,6 +146,12 @@ const ALTERNATIVES: Record<LevelBonus, LevelChoice['kind'][]> = {
   stats: ['stats', 'trait', 'buyOffLimitation'],
   recruitment: ['recruitment', 'buyOffLimitation'],
   heroic: ['heroic', 'trait', 'buyOffLimitation'],
+}
+
+/** The choices a level offers: its bonus first, then the alternatives. */
+export function levelOptions(level: number, rules: RulesTables): { bonus: LevelBonus; kinds: LevelChoice['kind'][] } {
+  const bonus = bonusForLevel(level, rules)
+  return { bonus, kinds: ALTERNATIVES[bonus] }
 }
 
 /** Combine a build with content and rules into a playable ranger sheet. */
@@ -310,6 +327,11 @@ export function computeRanger(build: RangerBuild, ctx: RangerContext, lib: Libra
   const boughtOffSet = new Set(boughtOff.map((l) => l.id))
   const limitations = dedupe([...classLimitations, ...chosenLimitations]).filter((l) => !boughtOffSet.has(l.id))
 
+  const classAbilities: ClassAbility[] = (cls?.innate ?? []).map((f) => {
+    const ability = (f.ref && t.abilities.byId.get(f.ref)) || t.abilities.byHash.get(f.nameHash)
+    return { name: ability?.name ?? f.name, description: ability?.description ?? f.description, ability }
+  })
+
   const levelAbilities = lookup(t.abilities.byId, levelAbilityIds, 'heroic ability or spell', warnings)
   const abilities = [...boughtAbilities, ...levelAbilities]
 
@@ -431,6 +453,8 @@ export function computeRanger(build: RangerBuild, ctx: RangerContext, lib: Libra
     traits,
     limitations,
     boughtOffLimitations: boughtOff,
+    classAbilities,
+    classTraitIds: classTraits.map((tr) => tr.id),
     items,
     slots,
     recruitment,

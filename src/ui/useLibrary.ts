@@ -9,6 +9,8 @@ export interface LibraryState {
   stored: StoredPack[]
   builtin: ContentPack[]
   loading: boolean
+  /** Whether rules tables were present when the app opened. */
+  startedWithRules: boolean
   error: string | undefined
   save: (pack: ContentPack) => Promise<void>
   remove: (id: string) => Promise<void>
@@ -20,6 +22,7 @@ export function useLibrary(): LibraryState {
   const [stored, setStored] = useState<StoredPack[]>([])
   const [library, setLibrary] = useState<Library>(emptyLibrary)
   const [loading, setLoading] = useState(true)
+  const [startedWithRules, setStartedWithRules] = useState<boolean>()
   const [error, setError] = useState<string>()
 
   const refresh = useCallback(async () => {
@@ -27,7 +30,9 @@ export function useLibrary(): LibraryState {
       const [homebrew, packs] = await Promise.all([buildHomebrewPack(), listPacks()])
       setBuiltin([homebrew])
       setStored(packs)
-      setLibrary(buildLibrary([homebrew, ...packs.map((p) => p.pack)]))
+      const lib = buildLibrary([homebrew, ...packs.map((p) => p.pack)])
+      setLibrary(lib)
+      setStartedWithRules((prev) => prev ?? !!lib.rules)
       setError(undefined)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -55,5 +60,5 @@ export function useLibrary(): LibraryState {
     [refresh],
   )
 
-  return { library, stored, builtin, loading, error, save, remove }
+  return { library, stored, builtin, loading, startedWithRules: !!startedWithRules, error, save, remove }
 }

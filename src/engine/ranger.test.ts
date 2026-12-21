@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Ability, Injury, Limitation, RangerClass } from '../content/schema.ts'
 import { hookedItem, hookedTrait, testLibrary, testRules } from '../test/fixtures.ts'
-import { computeRanger, emptyBuild, formatWithDamage, type RangerBuild } from './ranger.ts'
+import { computeRanger, emptyBuild, formatWithDamage, levelOptions, type RangerBuild } from './ranger.ts'
 
 const source = { pack: 'test' }
 const ability = (id: string): Ability => ({ id, name: id, nameHash: id, hooks: [], source, isSpell: false, classOnly: false, rare: false })
@@ -266,3 +266,24 @@ function xpFor(level: number): number {
   }
   return xp
 }
+
+describe('class extras', () => {
+  it('lists class traits and resolves innate abilities by hash', () => {
+    const mage: RangerClass = { ...knight, id: 'class:mage', innate: [{ nameHash: 'a2', name: 'Fallback name' }, { nameHash: 'zz', name: 'Unknown' }] }
+    const lib2 = testLibrary({ classes: [mage], abilities: [{ ...ability('ability:a2'), nameHash: 'a2' }], traits: [hookedTrait('trait:hap', ['heavyArmourProficient'], { buildPoints: 0 })] })
+    const sheet = computeRanger(build({ classId: 'class:mage' }), ctx, lib2, testRules)
+    expect(sheet.classTraitIds).toEqual(['trait:hap'])
+    expect(sheet.classAbilities.map((a) => [a.name, !!a.ability])).toEqual([
+      ['ability:a2', true],
+      ['Unknown', false],
+    ])
+  })
+})
+
+describe('level options', () => {
+  it('offers the bonus first, then its alternatives', () => {
+    expect(levelOptions(1, testRules)).toEqual({ bonus: 'skills', kinds: ['skills', 'buyOffLimitation'] })
+    expect(levelOptions(4, testRules).kinds).toEqual(['heroic', 'trait', 'buyOffLimitation'])
+    expect(levelOptions(5, testRules).bonus).toBe('skills')
+  })
+})

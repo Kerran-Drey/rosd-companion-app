@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { ContentPack } from '../content/schema.ts'
 import { contentPackSchema } from '../content/schema.ts'
+import { rangerRecordSchema, type RangerRecord } from './rangers.ts'
 
 /**
  * Local storage. Content packs never leave the device: they are built from
@@ -17,11 +18,16 @@ export interface StoredPack {
 
 export class CompanionDb extends Dexie {
   packs!: EntityTable<StoredPack, 'id'>
+  rangers!: EntityTable<RangerRecord, 'id'>
 
   constructor(name = 'rosd-companion') {
     super(name)
     this.version(1).stores({
       packs: 'id, kind, importedAt',
+    })
+    this.version(2).stores({
+      packs: 'id, kind, importedAt',
+      rangers: 'id, updatedAt',
     })
   }
 }
@@ -46,4 +52,19 @@ export async function listPacks(database: CompanionDb = db): Promise<StoredPack[
 
 export async function deletePack(id: string, database: CompanionDb = db): Promise<void> {
   await database.packs.delete(id)
+}
+
+/** Save a ranger, stamping the time it changed. */
+export async function saveRanger(ranger: RangerRecord, database: CompanionDb = db): Promise<RangerRecord> {
+  const valid = rangerRecordSchema.parse({ ...ranger, updatedAt: new Date().toISOString() })
+  await database.rangers.put(valid)
+  return valid
+}
+
+export async function listRangers(database: CompanionDb = db): Promise<RangerRecord[]> {
+  return (await database.rangers.orderBy('updatedAt').reverse().toArray()).map((r) => rangerRecordSchema.parse(r))
+}
+
+export async function deleteRanger(id: string, database: CompanionDb = db): Promise<void> {
+  await database.rangers.delete(id)
 }

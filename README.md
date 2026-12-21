@@ -19,10 +19,28 @@ Bats) and the Throwing Knife Belt and Scroll Bag items.
 | --- | --- | --- |
 | 1 | Rules engine ported from the sheet, with tests | done |
 | 2 | Personal content pack from the sheet's Database tab | done |
-| 3 | Ranger builder and playable sheet | next |
+| 3 | Ranger builder and playable sheet | done |
 | 4 | Campaign, encounters, linked party sessions | started (party XP only) |
 | 5 | PDF importer | planned |
 | 6 | Publish | planned |
+
+## Rangers
+
+The **Rangers** tab keeps any number of rangers on the device:
+
+- **Build**: the creation steps (background and class, stats, skills, heroic
+  abilities and spells, traits, limitations, recruitment, gear) with the build
+  point tracker pinned to the bottom of the screen.
+- **Sheet**: the ranger at the table, with final stats and damage modifiers,
+  a health tracker, conditions and hunger, skills, abilities, traits, item
+  slots with uses left, permanent injuries, recruitment points and notes.
+- **Levels**: campaign XP (add a scenario's XP in one tap) and the level-up
+  log, one choice per level with its bonus and alternatives.
+- **Companions**: any number of companions, their stat lines with injuries,
+  conditions and progression, and the RP budget and companion limit.
+
+A ranger can be exported as a `.ranger.json` file. It holds only content ids
+and the player's choices, never book text.
 
 ## Stack
 

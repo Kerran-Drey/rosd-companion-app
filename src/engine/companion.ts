@@ -61,3 +61,31 @@ export function computeCompanion(state: CompanionState, lib: Library, rules: Rul
   }
   return { name: state.name, companion, stats, recruitmentCost: companion.recruitmentCost, warnings }
 }
+
+export interface CompanionBudget {
+  spent: number
+  remaining: number
+  count: number
+  warnings: Warning[]
+}
+
+/** Recruitment points spent on companions against the ranger's total and limit. */
+export function companionBudget(
+  companions: CompanionSheet[],
+  totalRecruitmentPoints: number,
+  maxCompanions: number,
+): CompanionBudget {
+  const spent = companions.reduce((s, c) => s + (c.recruitmentCost ?? 0), 0)
+  const remaining = Math.round((totalRecruitmentPoints - spent) * 100) / 100
+  const warnings: Warning[] = []
+  if (remaining < 0) {
+    warnings.push({ code: 'companions.overspent', message: `Companions cost ${-remaining} RP more than the ranger has.` })
+  }
+  if (companions.length > maxCompanions) {
+    warnings.push({
+      code: 'companions.tooMany',
+      message: `${companions.length} companions, but this party size allows ${maxCompanions}.`,
+    })
+  }
+  return { spent, remaining, count: companions.length, warnings }
+}
