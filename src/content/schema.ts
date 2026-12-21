@@ -144,6 +144,8 @@ export const quickRuleSchema = z.object({
   section: z.string().default(''),
   title: z.string().min(1),
   body: z.string().default(''),
+  /** Cells of a reference table, row by row, when the rule is a table. */
+  rows: z.array(z.array(z.string())).optional(),
   source: sourceSchema,
 })
 

@@ -50,7 +50,8 @@ for (const t of TABLES) {
 
 for (const q of pack.quickRules) {
   if (q.title.length >= 12) needles.add(q.title)
-  if (q.body.length >= 30) needles.add(q.body.slice(0, 60))
+  if (q.body.length >= 30 && !q.rows) needles.add(q.body.slice(0, 60))
+  for (const cell of (q.rows ?? []).flat()) if (cell.length >= 30) needles.add(cell.slice(0, 60))
 }
 
 function files(dir: string): string[] {

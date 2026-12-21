@@ -12,6 +12,8 @@ interface Row {
   section: string
   title: string
   body: string
+  rows?: string[][]
+  page?: number
   /** Set for the player's own notes, which can be edited here. */
   own: boolean
   from?: string
@@ -38,7 +40,7 @@ export function RulesPage({
   const packNames = new Map([...state.builtin, ...state.stored.map((s) => s.pack)].map((p) => [p.id, p.name]))
 
   const rows: Row[] = [
-    ...state.library.quickRules.map((q) => ({ ...q, own: false, from: packNames.get(q.source.pack) })),
+    ...state.library.quickRules.map((q) => ({ ...q, page: q.source.page, own: false, from: packNames.get(q.source.pack) })),
     ...notes.map((n) => ({ ...n, own: true })),
   ]
   const q = query.trim().toLowerCase()
@@ -69,7 +71,12 @@ export function RulesPage({
       <h2>Quick rules</h2>
       {rows.length === 0 ? (
         <div className="card">
-          <p>No rules reminders yet. The app ships none, because they come from the books. Add your own here, or add three columns to your sheet's Database tab and import it again:</p>
+          <p>
+            No rules reminders yet. The app ships none, because they come from the books. To bring in your sheet's Quick
+            References, open the GM tab in Google Sheets, choose File › Download › Comma-separated values, and import that
+            file in the Content tab.
+          </p>
+          <p>You can also type your own below, or add these three columns to your Database tab:</p>
           <p>
             <code>Quick Rule Section</code>, <code>Quick Rule</code> and <code>Quick Rule Text</code>
           </p>
@@ -91,9 +98,12 @@ export function RulesPage({
                 ) : (
                   <details key={r.id} className="rule" open={!!q}>
                     <summary>{r.title}</summary>
-                    {r.body && <p className="rule-body">{r.body}</p>}
+                    {r.rows ? <RuleTable rows={r.rows} /> : r.body && <p className="rule-body">{r.body}</p>}
                     <div className="row">
-                      <span className="muted">{r.own ? 'Your note' : r.from}</span>
+                      <span className="muted">
+                        {r.own ? 'Your note' : r.from}
+                        {r.page ? ` · p. ${r.page}` : ''}
+                      </span>
                       {r.own && (
                         <span className="actions">
                           <button type="button" onClick={() => setEditing({ id: r.id, section: r.section, title: r.title, body: r.body })}>
@@ -177,5 +187,36 @@ function NoteForm({
         </button>
       </div>
     </form>
+  )
+}
+
+/** A reference box as a table; a row with one cell spans the whole width. */
+function RuleTable({ rows }: { rows: string[][] }) {
+  const width = Math.max(...rows.map((r) => r.length))
+  if (width <= 1) {
+    return (
+      <div className="rule-body">
+        {rows.map((r, i) => (
+          <p key={i}>{r[0]}</p>
+        ))}
+      </div>
+    )
+  }
+  return (
+    <div className="rule-table">
+      <table>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i}>
+              {r.map((c, j) => (
+                <td key={j} colSpan={r.length === 1 ? width : j === r.length - 1 ? width - r.length + 1 : 1}>
+                  {c}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }

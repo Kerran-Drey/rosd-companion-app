@@ -53,6 +53,18 @@ tables (`conditions.diseased`, or the older combined `poisonedOrDiseased`).
 The **Rules** tab shows quick rules reminders. The app ships none: they come
 from optional `Quick Rule Section`, `Quick Rule` and `Quick Rule Text` columns
 in the Database tab, or the player types them in and can export them as a pack.
+Players can also export the sheet's GM tab as CSV (File › Download ›
+Comma-separated values) and import it in the Content tab: the boxes under the
+`Quick References` heading become one quick rule each, tables kept as tables
+(`src/content/gm-import.ts`).
+
+The **Content** tab has a **Homebrew** editor. It has forms for items,
+abilities and spells, traits, limitations, injuries, companions, enemies and
+whole classes, with the same fields as pack entries. Entries go into a
+separate `personal:homebrew` pack on the device, which loads alongside the
+book pack and can be exported as `my-homebrew.pack.json` to share with a
+group. For rule effects, "Works like" copies the hooks of an existing entry
+from the player's library, so the code needs no book names.
 
 The **Scenario** tab holds the scenario being played: the enemies on the
 table with their stat lines and defeat counters, other XP, and notes. One

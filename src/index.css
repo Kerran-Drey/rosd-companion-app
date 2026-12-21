@@ -239,3 +239,15 @@ code { font-size: 0.9em; background: var(--paper); padding: 1px 4px; border-radi
   .main-nav { overflow: visible; gap: 4px; }
   .main-nav button { flex: 1 1 0; min-width: 0; padding: 6px 2px; font-size: 0.85rem; white-space: nowrap; }
 }
+.rule-table { overflow-x: auto; margin: 8px 0; }
+.rule-table table { border-collapse: collapse; width: 100%; font-size: 0.92em; }
+.rule-table td { border-bottom: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
+.rule-body p { margin: 4px 0; }
+
+/* Homebrew editor */
+
+form h4 { margin: 12px 0 0; }
+.num-field input { width: 6rem; }
+.stat-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stat-fields input { width: 100%; }
+@media (min-width: 640px) { .stat-fields { grid-template-columns: repeat(6, minmax(0, 1fr)); } }

@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { importDatabaseCsv, type ImportReport } from '../content/database-import.ts'
+import { importGmCsv } from '../content/gm-import.ts'
 import { packToJson, parsePackJson } from '../content/pack-file.ts'
 import { TABLES, type ContentPack, type TableName } from '../content/schema.ts'
+import { HomebrewEditor } from './homebrew/HomebrewEditor.tsx'
 import type { LibraryState } from './useLibrary.ts'
 
 const TABLE_LABELS: Record<TableName, string> = {
@@ -35,12 +37,22 @@ export function LibraryPage({ state }: { state: LibraryState }) {
   const [report, setReport] = useState<ImportReport>()
   const [message, setMessage] = useState<string>()
   const [busy, setBusy] = useState(false)
+  const [view, setView] = useState<'library' | 'homebrew'>('library')
 
   async function onCsv(file: File) {
     setBusy(true)
     setMessage(undefined)
     try {
-      const { pack, report } = await importDatabaseCsv(await file.text(), { packName: `Database tab (${file.name})` })
+      const text = await file.text()
+      // The GM tab's export carries the Quick References area instead of the Database columns.
+      const gm = await importGmCsv(text)
+      if (gm) {
+        setReport(undefined)
+        await state.save(gm)
+        setMessage(`Imported ${gm.quickRules.length} quick references from ${file.name}. They are on the Rules tab.`)
+        return
+      }
+      const { pack, report } = await importDatabaseCsv(text, { packName: `Database tab (${file.name})` })
       setReport(report)
       if (report.issues.some((i) => i.table === 'sheet')) {
         setMessage('Nothing was saved.')
@@ -70,8 +82,26 @@ export function LibraryPage({ state }: { state: LibraryState }) {
   }
 
   const lib = state.library
+  const viewNav = (
+    <nav className="steps" aria-label="Content views">
+      <button type="button" aria-pressed={view === 'library'} onClick={() => setView('library')}>
+        Library
+      </button>
+      <button type="button" aria-pressed={view === 'homebrew'} onClick={() => setView('homebrew')}>
+        Homebrew
+      </button>
+    </nav>
+  )
+  if (view === 'homebrew')
+    return (
+      <section>
+        {viewNav}
+        <HomebrewEditor state={state} />
+      </section>
+    )
   return (
     <section>
+      {viewNav}
       <h2>Content library</h2>
       <p className="lede">
         The app ships no book content. Add your own: export the Database tab of your sheet as CSV, or load a content
@@ -80,7 +110,7 @@ export function LibraryPage({ state }: { state: LibraryState }) {
 
       <div className="importers">
         <label className="file">
-          <span>Import Database tab (.csv)</span>
+          <span>Import Database or GM tab (.csv)</span>
           <input
             type="file"
             accept=".csv,text/csv"
