@@ -251,3 +251,15 @@ form h4 { margin: 12px 0 0; }
 .stat-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .stat-fields input { width: 100%; }
 @media (min-width: 640px) { .stat-fields { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* Companions: the summary's small portrait is replaced by the editable one when open. */
+.companion[open] > summary .portrait { display: none; }
+.progression-steps { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 4px; }
+.progression-steps li { display: grid; grid-template-columns: 2.5rem 1fr 1.25rem; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 8px; }
+.progression-steps li.reached { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.progression-steps li.pending { box-shadow: inset 3px 0 0 var(--accent); background: var(--card); }
+.progression-points { font-weight: 700; text-align: right; }
+.progression-reward { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.progression-reward select { flex: 1 1 10rem; min-width: 0; }
+.companion-gear > summary { cursor: pointer; }
+.companion-gear .row input { flex: 1; min-width: 0; }

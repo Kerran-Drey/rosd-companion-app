@@ -67,7 +67,14 @@ export const companionStateSchema = z.object({
   poisoned: z.boolean().default(false),
   badlyWounded: z.boolean(),
   hunger: z.number().int().min(0),
+  /** Manual stat adjustments, on top of progression rewards. */
   progression: z.partialRecord(z.enum(STAT_KEYS), z.number()),
+  /** Progression points earned so far. */
+  progressionPoints: z.number().int().min(0).default(0),
+  /** Choices for progression rewards, by the table row's points: a stat, skill or ability id. */
+  progressionChoices: z.record(z.string(), z.string()).default({}),
+  /** The companion's gear. Missing until first edited: then it starts from the companion's listed gear. */
+  gear: z.array(z.object({ name: z.string(), itemId: z.string().optional() })).optional(),
   hardy: z.boolean(),
   /** Health lost in the current scenario. */
   wounds: z.number().int().min(0).default(0),
@@ -140,6 +147,8 @@ export function newCompanion(companionId: string, name: string): CompanionRecord
     badlyWounded: false,
     hunger: 0,
     progression: {},
+    progressionPoints: 0,
+    progressionChoices: {},
     hardy: false,
     wounds: 0,
   }
