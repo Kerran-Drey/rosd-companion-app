@@ -95,7 +95,7 @@ export function LibraryPage({ state }: { state: LibraryState }) {
           <span>Import pack or rules tables (.json)</span>
           <input
             type="file"
-            accept=".json,application/json"
+            accept=".json,application/json,application/octet-stream,text/plain"
             disabled={busy}
             onChange={(e) => {
               const f = e.target.files?.[0]
