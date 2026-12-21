@@ -37,6 +37,8 @@ export interface Library {
   rules: RulesTables | undefined
   /** Pack ids in load order. */
   packs: string[]
+  /** Traits that only members of a class that has them can take. */
+  classOnlyTraits: Set<string>
 }
 
 function indexTable<T extends { id: string; nameHash: string }>(entries: T[]): TableIndex<T> {
@@ -67,7 +69,26 @@ export function buildLibrary(packs: ContentPack[]): Library {
   const tables = Object.fromEntries(
     TABLES.map((t) => [t, indexTable(merged[t] as { id: string; nameHash: string }[])]),
   ) as unknown as Library['tables']
-  return { tables, rules, packs: packs.map((p) => p.id) }
+  return { tables, rules, packs: packs.map((p) => p.id), classOnlyTraits: classOnlyTraits(tables) }
+}
+
+/**
+ * A trait is class-only when its pack says so, or when a class grants it and
+ * it has no build point cost (traits any ranger can buy always cost some).
+ */
+function classOnlyTraits(tables: Library['tables']): Set<string> {
+  const granted = new Set<string>()
+  for (const c of tables.classes.all) {
+    for (const f of c.traits) {
+      const t = (f.ref && tables.traits.byId.get(f.ref)) || tables.traits.byHash.get(f.nameHash)
+      if (t) granted.add(t.id)
+    }
+  }
+  const out = new Set<string>()
+  for (const t of tables.traits.all) {
+    if (t.classOnly ?? (granted.has(t.id) && t.buildPoints === 0)) out.add(t.id)
+  }
+  return out
 }
 
 export function hasHook(entry: { hooks: string[] } | undefined, hook: HookId): boolean {

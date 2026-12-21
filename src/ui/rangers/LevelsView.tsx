@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { levelOptions, type LevelChoice } from '../../engine/ranger.ts'
 import { IMPROVABLE_STATS, SKILL_KEYS, SKILL_LABELS, STAT_LABELS, type ImprovableStat } from '../../engine/types.ts'
 import { maxLevel } from '../../engine/xp.ts'
-import { Stepper, Warnings } from '../components.tsx'
-import { byName, classFeatureIds, type EditorProps } from './shared.ts'
+import { Picker, Stepper, Warnings, type PickerEntry } from '../components.tsx'
+import { abilityTags, byName, toEntry, type EditorProps } from './shared.ts'
 
 const KIND_LABELS: Record<LevelChoice['kind'], string> = {
   skills: 'Skill points',
@@ -101,7 +101,6 @@ function LevelRow({
 }: EditorProps & { level: number; reached: boolean; choice: LevelChoice | undefined; onChange: (c: LevelChoice) => void }) {
   const { bonus, kinds } = levelOptions(level, rules)
   const c = choice ?? { kind: 'none' }
-  const classIds = useMemo(() => classFeatureIds(lib), [lib])
   const lv = rules.levelling
   const taken = new Set(sheet.abilities.map((a) => a.id))
   const ownTraits = new Set(sheet.traits.map((t) => t.id))
@@ -149,33 +148,26 @@ function LevelRow({
       )}
       {c.kind === 'recruitment' && <p className="muted">+{lv.recruitmentPointsPerLevel} base recruitment points.</p>}
       {c.kind === 'heroic' && (
-        <select aria-label="Ability" value={c.abilityId} onChange={(e) => onChange({ kind: 'heroic', abilityId: e.target.value })}>
-          <option value="">Pick one…</option>
-          {[...lib.tables.abilities.all]
+        <ChoicePicker
+          chosen={lib.tables.abilities.byId.get(c.abilityId)}
+          entries={[...lib.tables.abilities.all]
             .filter((a) => a.id === c.abilityId || !taken.has(a.id))
             .sort((a, b) => Number(a.isSpell) - Number(b.isSpell) || byName(a, b))
-            .map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-                {a.isSpell ? ' (spell)' : ''}
-                {a.classOnly ? ' (class only)' : ''}
-                {a.rare ? ' (rare)' : ''}
-              </option>
-            ))}
-        </select>
+            .map((a) => toEntry(a, abilityTags))}
+          onPick={(id) => onChange({ kind: 'heroic', abilityId: id })}
+          placeholder="Search heroic abilities and spells"
+        />
       )}
       {c.kind === 'trait' && (
-        <select aria-label="Trait" value={c.traitId} onChange={(e) => onChange({ kind: 'trait', traitId: e.target.value })}>
-          <option value="">Pick one…</option>
-          {[...lib.tables.traits.all]
-            .filter((t) => t.id === c.traitId || (!ownTraits.has(t.id) && !classIds.has(t.id)))
+        <ChoicePicker
+          chosen={lib.tables.traits.byId.get(c.traitId)}
+          entries={[...lib.tables.traits.all]
+            .filter((t) => t.id === c.traitId || (!ownTraits.has(t.id) && !lib.classOnlyTraits.has(t.id)))
             .sort(byName)
-            .map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-        </select>
+            .map((t) => toEntry(t, () => []))}
+          onPick={(id) => onChange({ kind: 'trait', traitId: id })}
+          placeholder="Search traits"
+        />
       )}
       {c.kind === 'buyOffLimitation' && (
         <select aria-label="Limitation" value={c.limitationId} onChange={(e) => onChange({ kind: 'buyOffLimitation', limitationId: e.target.value })}>
@@ -188,5 +180,33 @@ function LevelRow({
         </select>
       )}
     </li>
+  )
+}
+
+/** Pick one entry, with its description shown once chosen. */
+function ChoicePicker({
+  chosen,
+  entries,
+  onPick,
+  placeholder,
+}: {
+  chosen: { id: string; name: string; description?: string } | undefined
+  entries: PickerEntry[]
+  onPick: (id: string) => void
+  placeholder: string
+}) {
+  const picker = <Picker entries={entries} selected={chosen ? [chosen.id] : []} onToggle={(id) => onPick(id === chosen?.id ? '' : id)} placeholder={placeholder} />
+  if (!chosen) return picker
+  return (
+    <div className="stack">
+      <div className="chosen">
+        <strong>{chosen.name}</strong>
+        {chosen.description && <p className="muted">{chosen.description}</p>}
+      </div>
+      <details>
+        <summary>Change</summary>
+        {picker}
+      </details>
+    </div>
   )
 }

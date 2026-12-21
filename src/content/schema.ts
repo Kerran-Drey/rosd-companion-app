@@ -60,6 +60,12 @@ export const abilitySchema = z.object({
 export const traitSchema = z.object({
   ...baseEntry,
   buildPoints: z.number().min(0),
+  /**
+   * Only a member of a class that has this trait can have it. When a pack
+   * does not say, a class trait that costs no build points counts as class-only
+   * (see library.ts).
+   */
+  classOnly: z.boolean().optional(),
   slotModifier: z.number().default(0),
 })
 

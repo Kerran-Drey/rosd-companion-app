@@ -39,6 +39,18 @@ The **Rangers** tab keeps any number of rangers on the device:
 - **Companions**: any number of companions, their stat lines with injuries,
   conditions and progression, and the RP budget and companion limit.
 
+The sheet also lets players edit gear at the table, tick off heroic abilities
+and spells as they use them, and add portraits for rangers and companions
+(shrunk and kept on the device). Class-only traits (free traits that come
+with a class) are never offered to other rangers; a pack can also mark a
+trait with `classOnly`.
+
+The **Scenario** tab holds the scenario being played: the enemies on the
+table with their stat lines and defeat counters, other XP, and notes. One
+button adds the total to the next empty row of the campaign log (and,
+optionally, to every ranger), and another clears the scenario. The
+**Campaign** log keeps notes for each scenario and is saved on the device.
+
 A ranger can be exported as a `.ranger.json` file. It holds only content ids
 and the player's choices, never book text.
 

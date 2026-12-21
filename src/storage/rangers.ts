@@ -56,6 +56,8 @@ export const companionStateSchema = z.object({
   hardy: z.boolean(),
   /** Health lost in the current scenario. */
   wounds: z.number().int().min(0).default(0),
+  /** A small picture as a data URL, chosen by the player. */
+  portrait: z.string().optional(),
 })
 
 export const playStateSchema = z.object({
@@ -64,6 +66,8 @@ export const playStateSchema = z.object({
   /** Uses spent per item, by slot position. */
   usesSpent: z.array(z.number().int().min(0)).default([]),
   notes: z.string().default(''),
+  /** Abilities and spells used in the current scenario, by sheet key. */
+  usedAbilities: z.array(z.string()).default([]),
 })
 
 export const rangerRecordSchema = z.object({
@@ -74,7 +78,9 @@ export const rangerRecordSchema = z.object({
   /** XP the ranger has earned in the campaign so far. */
   campaignXp: z.number().min(0),
   companions: z.array(companionStateSchema).default([]),
-  play: playStateSchema.default({ wounds: 0, usesSpent: [], notes: '' }),
+  play: playStateSchema.default({ wounds: 0, usesSpent: [], notes: '', usedAbilities: [] }),
+  /** A small picture as a data URL, chosen by the player. */
+  portrait: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })
@@ -101,7 +107,7 @@ export function newRanger(name: string, players = 1): RangerRecord {
     players,
     campaignXp: 0,
     companions: [],
-    play: { wounds: 0, usesSpent: [], notes: '' },
+    play: { wounds: 0, usesSpent: [], notes: '', usedAbilities: [] },
     createdAt: now,
     updatedAt: now,
   }

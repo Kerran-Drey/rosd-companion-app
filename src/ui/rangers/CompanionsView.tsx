@@ -4,6 +4,7 @@ import { STAT_KEYS, STAT_LABELS } from '../../engine/types.ts'
 import { newCompanion, type CompanionRecord } from '../../storage/rangers.ts'
 import { ConfirmButton, Picker, Stepper, Toggle, Warnings } from '../components.tsx'
 import { fmt } from '../util.ts'
+import { Portrait } from '../Portrait.tsx'
 import { byName, toEntry, type EditorProps } from './shared.ts'
 
 /** The ranger's companions, their stat lines and the recruitment budget. */
@@ -35,7 +36,8 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord }: EditorP
         const health = typeof cs.stats.health === 'number' ? cs.stats.health : undefined
         return (
           <details key={n} className="card companion" open={record.companions.length === 1}>
-            <summary>
+            <summary className="companion-summary">
+              <Portrait src={c.portrait} name={c.name || cs.companion?.name || ''} size={40} />
               {c.name || cs.companion?.name || 'Companion'}
               {c.name && cs.companion && <span className="muted"> · {cs.companion.name}</span>}
               {health !== undefined && (
@@ -68,6 +70,11 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord }: EditorP
               </p>
             )}
             <div className="stack">
+              <Portrait
+                src={c.portrait}
+                name={c.name || cs.companion?.name || ''}
+                onChange={(portrait) => setCompanion(n, (x) => ({ ...x, portrait }))}
+              />
               <label>
                 Name
                 <input value={c.name} onChange={(e) => setCompanion(n, (x) => ({ ...x, name: e.target.value }))} />

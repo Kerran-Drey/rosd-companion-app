@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Enemy } from '../content/schema.ts'
 import { testLibrary, testRules } from '../test/fixtures.ts'
-import { computeCampaign, computeEncounter } from './campaign.ts'
+import { computeCampaign, computeEncounter, addScenarioToLog } from './campaign.ts'
 import { computeCompanion } from './companion.ts'
 
 describe('campaign', () => {
@@ -55,5 +55,27 @@ describe('companions', () => {
     )
     expect(r.stats).toEqual({ move: 6, fight: 0, shoot: null, armour: 10, will: 0, health: 10 + 1 - 4 - 3 })
     expect(r.recruitmentCost).toBe(20)
+  })
+})
+
+describe('adding a scenario to the log', () => {
+  it('fills the first row without XP and keeps its title', () => {
+    const log = [{ title: 'One', xp: 10 }, { title: 'Two', xp: 0 }, { title: '', xp: 0 }]
+    expect(addScenarioToLog(log, { title: 'Ignored', xp: 25, notes: 'won' })).toEqual([
+      { title: 'One', xp: 10 },
+      { title: 'Two', xp: 25, notes: 'won' },
+      { title: '', xp: 0 },
+    ])
+  })
+
+  it('uses a trailing blank row, or appends', () => {
+    expect(addScenarioToLog([{ title: 'One', xp: 10 }, { title: '', xp: 0 }], { title: 'New', xp: 5 })).toEqual([
+      { title: 'One', xp: 10 },
+      { title: 'New', xp: 5 },
+    ])
+    expect(addScenarioToLog([{ title: 'One', xp: 10 }], { title: 'New', xp: 5 })).toEqual([
+      { title: 'One', xp: 10 },
+      { title: 'New', xp: 5 },
+    ])
   })
 })

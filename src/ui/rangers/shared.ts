@@ -55,20 +55,6 @@ export const toEntry = <T extends { id: string; name: string; description?: stri
   tags: (e: T) => string[],
 ): PickerEntry => ({ id: e.id, name: e.name, description: e.description, tags: tags(e) })
 
-/** Ids of traits and limitations that only come with a class. */
-export function classFeatureIds(lib: Library): Set<string> {
-  const ids = new Set<string>()
-  for (const c of lib.tables.classes.all) {
-    for (const f of [...c.traits, ...c.limitations]) {
-      const e = (f.ref && (lib.tables.traits.byId.get(f.ref) ?? lib.tables.limitations.byId.get(f.ref))) ||
-        lib.tables.traits.byHash.get(f.nameHash) ||
-        lib.tables.limitations.byHash.get(f.nameHash)
-      if (e) ids.add(e.id)
-    }
-  }
-  return ids
-}
-
 export function toggle(list: string[], id: string): string[] {
   return list.includes(id) ? list.filter((x) => x !== id) : [...list, id]
 }
