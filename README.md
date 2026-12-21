@@ -119,3 +119,14 @@ npm run check:content-free -- fixtures/private/personal.pack.json dist src tests
 
 Unofficial fan-made tool, not affiliated with or endorsed by the author or
 publisher of *Rangers of Shadow Deep*.
+
+## Hosting on GitHub Pages
+
+Every push to `main` builds the app and deploys it to GitHub Pages with
+`.github/workflows/pages.yml`, at `https://<owner>.github.io/<repo>/`. The build
+sets `BASE_PATH` to the repository name so assets, the manifest and the service
+worker all live under that sub-path. The deployed site holds only the app code
+and the built-in homebrew; each user imports their own content pack.
+
+If the first run fails at "Configure Pages", open the repository's
+Settings > Pages and set Source to "GitHub Actions", then re-run the workflow.
