@@ -2,15 +2,24 @@ import { formatWithDamage } from '../../engine/ranger.ts'
 import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, STAT_LABELS, type StatKey } from '../../engine/types.ts'
 import { Entry, Picker, Stepper, Toggle, Warnings } from '../components.tsx'
 import { fmt } from '../util.ts'
-import { abilityTags, byName, itemTags, toEntry, type EditorProps } from './shared.ts'
+import { Portrait } from '../Portrait.tsx'
+import { GearEditor } from './Gear.tsx'
+import { abilityTags, byName, toEntry, type EditorProps } from './shared.ts'
 
 /** The ranger at the table: stats, health, conditions, skills, gear and notes. */
-export function SheetView({ record, sheet, lib, setRecord, setBuild }: EditorProps) {
+export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: EditorProps) {
   const { stats, baseStats, damage } = sheet
   const play = record.play
   const health = stats.health - play.wounds
   const cond = record.build.conditions
   const setPlay = (patch: Partial<typeof play>) => setRecord((r) => ({ ...r, play: { ...r.play, ...patch } }))
+  const used = new Set(play.usedAbilities)
+  const setUsed = (key: string, v: boolean) =>
+    setPlay({ usedAbilities: v ? [...play.usedAbilities.filter((k) => k !== key), key] : play.usedAbilities.filter((k) => k !== key) })
+  const abilityRows = [
+    ...sheet.classAbilities.map((a) => ({ key: `class:${a.name}`, name: a.name, description: a.description, tags: ['class'] })),
+    ...sheet.abilities.map((a, n) => ({ key: `${a.id}#${n}`, name: a.name, description: a.description, tags: abilityTags(a) })),
+  ]
 
   const statCell = (k: StatKey) => {
     const v = k === 'fight' ? formatWithDamage(stats.fight, damage.fight) : k === 'shoot' ? formatWithDamage(stats.shoot, damage.shoot) : fmt(stats[k])
@@ -30,6 +39,7 @@ export function SheetView({ record, sheet, lib, setRecord, setBuild }: EditorPro
   return (
     <div className="sheet">
       <div className="sheet-head">
+        <Portrait src={record.portrait} name={record.build.name} onChange={(portrait) => setRecord((r) => ({ ...r, portrait }))} />
         <div>
           <span className="big">{sheet.level}</span> level
         </div>
@@ -90,15 +100,18 @@ export function SheetView({ record, sheet, lib, setRecord, setBuild }: EditorPro
       </ul>
 
       <h3>Heroic abilities and spells</h3>
+      <p className="muted">Tick each one as you use it in the scenario.</p>
       <ul className="entries">
-        {sheet.classAbilities.map((a) => (
-          <Entry key={`class-${a.name}`} name={a.name} description={a.description} tags={['class']} />
+        {abilityRows.map(({ key, name, description, tags }) => (
+          <Entry key={key} name={name} description={description} tags={tags} lead={<UsedBox used={used.has(key)} name={name} onChange={(v) => setUsed(key, v)} />} />
         ))}
-        {sheet.abilities.map((a, n) => (
-          <Entry key={`${a.id}-${n}`} name={a.name} description={a.description} tags={abilityTags(a)} />
-        ))}
-        {sheet.abilities.length + sheet.classAbilities.length === 0 && <li className="muted">None yet.</li>}
+        {abilityRows.length === 0 && <li className="muted">None yet.</li>}
       </ul>
+      {used.size > 0 && (
+        <button type="button" onClick={() => setPlay({ usedAbilities: [] })}>
+          Ready all for a new scenario
+        </button>
+      )}
 
       <h3>Traits and limitations</h3>
       <ul className="entries">
@@ -113,51 +126,8 @@ export function SheetView({ record, sheet, lib, setRecord, setBuild }: EditorPro
         ))}
       </ul>
 
-      <h3>
-        Gear <span className="muted">({sheet.slots.used} of {sheet.slots.open} slots)</span>
-      </h3>
-      <ol className="slots">
-        {record.build.items.map((id, n) => {
-          const item = lib.tables.items.byId.get(id)
-          const max = item?.maxUses
-          const spent = play.usesSpent[n] ?? 0
-          return (
-            <li key={`${id}-${n}`} className={n >= sheet.slots.open ? 'over' : undefined}>
-              <details>
-                <summary>
-                  {item?.name ?? 'Unknown item'}
-                  {item && itemTags(item).map((t) => <span key={t} className="tag">{t}</span>)}
-                </summary>
-                {item?.description && <p className="muted">{item.description}</p>}
-              </details>
-              {max ? (
-                <span className="uses" aria-label={`${max - spent} of ${max} uses left`}>
-                  {Array.from({ length: max }, (_, u) => (
-                    <button
-                      key={u}
-                      type="button"
-                      className={u < max - spent ? 'pip' : 'pip spent'}
-                      aria-label={`Use ${u + 1}`}
-                      onClick={() => {
-                        const len = Math.max(play.usesSpent.length, n + 1)
-                        const usesSpent = Array.from({ length: len }, (_, k) => play.usesSpent[k] ?? 0)
-                        usesSpent[n] = u < max - spent ? max - u : max - u - 1
-                        setPlay({ usesSpent })
-                      }}
-                    />
-                  ))}
-                </span>
-              ) : null}
-            </li>
-          )
-        })}
-        {record.build.items.length === 0 && <li className="muted">No gear. Add it in Build, step 8.</li>}
-      </ol>
-      {play.usesSpent.some((x) => x > 0) && (
-        <button type="button" onClick={() => setPlay({ usesSpent: [] })}>
-          Restore all uses
-        </button>
-      )}
+      <h3>Gear</h3>
+      <GearEditor {...{ record, sheet, lib, rules, setRecord, setBuild }} atTable />
 
       <Injuries {...{ record, lib, setBuild }} />
 
@@ -203,5 +173,11 @@ function Injuries({ record, lib, setBuild }: Pick<EditorProps, 'record' | 'lib' 
         <Picker entries={entries} selected={injuries} addOnly onToggle={(id) => setBuild((b) => ({ ...b, injuries: [...b.injuries, id] }))} />
       </details>
     </>
+  )
+}
+
+function UsedBox({ used, name, onChange }: { used: boolean; name: string; onChange: (v: boolean) => void }) {
+  return (
+    <input type="checkbox" className="used" checked={used} aria-label={`${name} used this scenario`} onChange={(e) => onChange(e.target.checked)} />
   )
 }

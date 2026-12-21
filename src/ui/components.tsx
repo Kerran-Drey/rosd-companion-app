@@ -137,12 +137,26 @@ export function Picker({
 }
 
 /** A name with an expandable description. */
-export function Entry({ name, description, tags, children }: { name: string; description?: string; tags?: string[]; children?: ReactNode }) {
+export function Entry({
+  name,
+  description,
+  tags,
+  lead,
+  children,
+}: {
+  name: string
+  description?: string
+  tags?: string[]
+  /** Shown before the name, such as a checkbox. */
+  lead?: ReactNode
+  children?: ReactNode
+}) {
   const id = useId()
   const [open, setOpen] = useState(false)
   return (
     <li className="entry">
       <div className="entry-head">
+        {lead}
         <button type="button" className="entry-name" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} disabled={!description}>
           {name}
         </button>

@@ -287,3 +287,18 @@ describe('level options', () => {
     expect(levelOptions(5, testRules).bonus).toBe('skills')
   })
 })
+
+describe('class-only traits', () => {
+  it('treats a free class trait as class-only unless the pack says otherwise', () => {
+    expect([...lib.classOnlyTraits]).toEqual(['trait:hap'])
+    const flagged = testLibrary({ traits: [hookedTrait('trait:x', [], { classOnly: true }), hookedTrait('trait:y', [], { classOnly: false, buildPoints: 0 })] })
+    expect([...flagged.classOnlyTraits]).toEqual(['trait:x'])
+  })
+
+  it('warns when a ranger outside the class takes one, but not for the class itself', () => {
+    const outsider = computeRanger(build({ traitIds: ['trait:hap'] }), ctx, lib, testRules)
+    expect(outsider.warnings.map((w) => w.code)).toContain('traits.classOnly')
+    const knightSheet = computeRanger(build({ classId: 'class:knight', levels: [{ kind: 'none' }] }), ctx, lib, testRules)
+    expect(knightSheet.warnings.map((w) => w.code)).not.toContain('traits.classOnly')
+  })
+})

@@ -28,3 +28,15 @@ describe('ranger storage', () => {
     expect(() => parseRangerJson('{"format":"something-else"}')).toThrow('Not a ranger file.')
   })
 })
+
+describe('table state', () => {
+  it('saves and loads the campaign and the current scenario', async () => {
+    const { loadState, saveState } = await import('./db.ts')
+    const database = new CompanionDb('test-state')
+    expect(await loadState('campaign', database)).toBeUndefined()
+    await saveState('campaign', { highestLevel: 2, currentXp: 5, scenarios: [{ title: 'A', xp: 10, notes: 'n' }] }, database)
+    expect((await loadState('campaign', database))?.scenarios[0].notes).toBe('n')
+    await saveState('currentScenario', { title: 'T', notes: '', enemies: [{ enemyId: 'e', killed: 2 }], extraXp: [], addedToCampaign: false }, database)
+    expect((await loadState('currentScenario', database))?.enemies).toEqual([{ enemyId: 'e', killed: 2 }])
+  })
+})

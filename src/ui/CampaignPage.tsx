@@ -1,12 +1,23 @@
 import { useState } from 'react'
-import { computeCampaign, type Scenario } from '../engine/campaign.ts'
+import { computeCampaign } from '../engine/campaign.ts'
+import type { CampaignState } from '../storage/table.ts'
 import type { LibraryState } from './useLibrary.ts'
 
-/** A first look at the GM tab: party XP and level from the scenario log. */
-export function CampaignPage({ state }: { state: LibraryState }) {
-  const [highestLevel, setHighestLevel] = useState(0)
-  const [currentXp, setCurrentXp] = useState(0)
-  const [scenarios, setScenarios] = useState<Scenario[]>([{ title: '', xp: 0 }])
+type Entry = CampaignState['scenarios'][number]
+const blank = (): Entry => ({ title: '', xp: 0 })
+const isBlank = (s: Entry) => !s.title.trim() && !s.xp && !s.notes?.trim()
+
+/** The GM tab: party XP and level from the scenario log, kept on the device. */
+export function CampaignPage({
+  state,
+  campaign,
+  setCampaign,
+}: {
+  state: LibraryState
+  campaign: CampaignState
+  setCampaign: (f: (c: CampaignState) => CampaignState) => void
+}) {
+  const [openNotes, setOpenNotes] = useState<number>()
   const rules = state.library.rules
 
   if (!rules) {
@@ -18,13 +29,20 @@ export function CampaignPage({ state }: { state: LibraryState }) {
     )
   }
 
-  const filled = scenarios.filter((s) => s.title.trim() || s.xp)
-  const result = computeCampaign({ highestLevel, currentXp, scenarios: filled }, rules)
-  const update = (i: number, patch: Partial<Scenario>) =>
-    setScenarios((xs) => {
-      const next = xs.map((s, n) => (n === i ? { ...s, ...patch } : s))
-      const last = next[next.length - 1]
-      return last.title.trim() || last.xp ? [...next, { title: '', xp: 0 }] : next
+  // Always show one blank row at the end to type into.
+  const rows = [...campaign.scenarios]
+  while (rows.length && isBlank(rows[rows.length - 1])) rows.pop()
+  const filled = rows.length
+  rows.push(blank())
+  const result = computeCampaign({ ...campaign, scenarios: campaign.scenarios.slice(0, filled) }, rules)
+
+  const update = (i: number, patch: Partial<Entry>) =>
+    setCampaign((c) => {
+      const list = [...c.scenarios]
+      while (list.length <= i) list.push(blank())
+      list[i] = { ...list[i], ...patch }
+      while (list.length && isBlank(list[list.length - 1])) list.pop()
+      return { ...c, scenarios: list }
     })
 
   return (
@@ -33,11 +51,23 @@ export function CampaignPage({ state }: { state: LibraryState }) {
       <div className="grid2">
         <label>
           Highest ranger level when you started tracking
-          <input type="number" min={0} value={highestLevel} onChange={(e) => setHighestLevel(Number(e.target.value) || 0)} />
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            value={campaign.highestLevel}
+            onChange={(e) => setCampaign((c) => ({ ...c, highestLevel: Math.max(0, Number(e.target.value) || 0) }))}
+          />
         </label>
         <label>
           Party XP past that level
-          <input type="number" min={0} value={currentXp} onChange={(e) => setCurrentXp(Number(e.target.value) || 0)} />
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            value={campaign.currentXp}
+            onChange={(e) => setCampaign((c) => ({ ...c, currentXp: Math.max(0, Number(e.target.value) || 0) }))}
+          />
         </label>
       </div>
 
@@ -54,36 +84,46 @@ export function CampaignPage({ state }: { state: LibraryState }) {
       </div>
 
       <h3>Scenario log</h3>
-      <table className="log">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Title</th>
-            <th>XP gained</th>
-            <th>Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {scenarios.map((s, i) => (
-            <tr key={i}>
-              <td>{i + 1}</td>
-              <td>
-                <input aria-label={`Scenario ${i + 1} title`} value={s.title} onChange={(e) => update(i, { title: e.target.value })} />
-              </td>
-              <td>
-                <input
-                  aria-label={`Scenario ${i + 1} XP`}
-                  type="number"
-                  value={s.xp || ''}
-                  onChange={(e) => update(i, { xp: Number(e.target.value) || 0 })}
-                />
-              </td>
-              <td>{i < filled.length ? result.runningTotals[i] : ''}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="muted">Saving campaigns and sharing them with your party comes in a later version.</p>
+      <ol className="scenario-log">
+        {rows.map((s, i) => (
+          <li key={i} className="card">
+            <div className="scenario-row">
+              <span className="muted">{i + 1}</span>
+              <input aria-label={`Scenario ${i + 1} title`} placeholder="Title" value={s.title} onChange={(e) => update(i, { title: e.target.value })} />
+              <input
+                aria-label={`Scenario ${i + 1} XP`}
+                className="xp-input"
+                type="number"
+                inputMode="numeric"
+                placeholder="XP"
+                value={s.xp || ''}
+                onChange={(e) => update(i, { xp: Number(e.target.value) || 0 })}
+              />
+            </div>
+            <div className="row">
+              <button
+                type="button"
+                className="link"
+                aria-expanded={openNotes === i || !!s.notes}
+                onClick={() => setOpenNotes(openNotes === i ? undefined : i)}
+              >
+                {s.notes ? 'Notes' : 'Add notes'}
+              </button>
+              {i < filled && <span className="muted">total {result.runningTotals[i]}</span>}
+            </div>
+            {(openNotes === i || !!s.notes) && (
+              <textarea
+                aria-label={`Scenario ${i + 1} notes`}
+                rows={3}
+                placeholder="What happened, who was injured, loot found…"
+                value={s.notes ?? ''}
+                onChange={(e) => update(i, { notes: e.target.value })}
+              />
+            )}
+          </li>
+        ))}
+      </ol>
+      <p className="muted">The log is saved on this device. Sharing it with your party comes in a later version.</p>
     </section>
   )
 }

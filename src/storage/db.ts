@@ -2,6 +2,7 @@ import Dexie, { type EntityTable } from 'dexie'
 import type { ContentPack } from '../content/schema.ts'
 import { contentPackSchema } from '../content/schema.ts'
 import { rangerRecordSchema, type RangerRecord } from './rangers.ts'
+import { campaignStateSchema, currentScenarioSchema, type CampaignState, type CurrentScenario } from './table.ts'
 
 /**
  * Local storage. Content packs never leave the device: they are built from
@@ -19,6 +20,8 @@ export interface StoredPack {
 export class CompanionDb extends Dexie {
   packs!: EntityTable<StoredPack, 'id'>
   rangers!: EntityTable<RangerRecord, 'id'>
+  /** Single records keyed by name: the campaign and the current scenario. */
+  state!: EntityTable<{ id: string; value: unknown }, 'id'>
 
   constructor(name = 'rosd-companion') {
     super(name)
@@ -28,6 +31,11 @@ export class CompanionDb extends Dexie {
     this.version(2).stores({
       packs: 'id, kind, importedAt',
       rangers: 'id, updatedAt',
+    })
+    this.version(3).stores({
+      packs: 'id, kind, importedAt',
+      rangers: 'id, updatedAt',
+      state: 'id',
     })
   }
 }
@@ -67,4 +75,19 @@ export async function listRangers(database: CompanionDb = db): Promise<RangerRec
 
 export async function deleteRanger(id: string, database: CompanionDb = db): Promise<void> {
   await database.rangers.delete(id)
+}
+
+const STATE_SCHEMAS = { campaign: campaignStateSchema, currentScenario: currentScenarioSchema }
+type StateKey = keyof typeof STATE_SCHEMAS
+type StateValue = { campaign: CampaignState; currentScenario: CurrentScenario }
+
+/** Read a stored state record, or undefined when missing or unreadable. */
+export async function loadState<K extends StateKey>(key: K, database: CompanionDb = db): Promise<StateValue[K] | undefined> {
+  const row = await database.state.get(key)
+  const parsed = STATE_SCHEMAS[key].safeParse(row?.value)
+  return parsed.success ? (parsed.data as StateValue[K]) : undefined
+}
+
+export async function saveState<K extends StateKey>(key: K, value: StateValue[K], database: CompanionDb = db): Promise<void> {
+  await database.state.put({ id: key, value: STATE_SCHEMAS[key].parse(value) })
 }

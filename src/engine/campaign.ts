@@ -66,3 +66,27 @@ export function computeEncounter(
   const totalXp = out.reduce((a, l) => a + l.xp, 0) + otherXp
   return { lines: out, otherXp, totalXp }
 }
+
+const isEmptyScenario = (s: Scenario) => !s.xp && !s.title.trim() && !s.notes?.trim()
+
+/**
+ * Put a finished scenario's XP into the log: into the first row whose XP is
+ * still empty (keeping a title or notes typed there), or a new row at the end.
+ * Trailing blank rows stay blank.
+ */
+export function addScenarioToLog(log: Scenario[], entry: Scenario): Scenario[] {
+  const lastFilled = log.reduce((last, s, i) => (isEmptyScenario(s) ? last : i), -1)
+  const i = log.findIndex((s, n) => !s.xp && n <= lastFilled + 1)
+  const out = log.map((s) => ({ ...s }))
+  if (i === -1) {
+    out.splice(lastFilled + 1, 0, entry)
+    return out
+  }
+  const row = out[i]
+  out[i] = {
+    title: row.title.trim() ? row.title : entry.title,
+    xp: entry.xp,
+    notes: [row.notes?.trim(), entry.notes?.trim()].filter(Boolean).join('\n') || undefined,
+  }
+  return out
+}

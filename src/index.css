@@ -180,3 +180,35 @@ textarea { resize: vertical; }
   .summary { gap: 12px; }
 }
 .steps button[aria-pressed='true'] .muted { color: inherit; }
+
+/* --- Iteration 2 ------------------------------------------------------------ */
+.portrait {
+  position: relative; flex: none; display: inline-grid; place-items: center; overflow: hidden;
+  border-radius: 50%; border: 2px solid var(--line); background: var(--card); color: var(--muted);
+  font-weight: 700; font-size: 1.4rem; cursor: default;
+}
+label.portrait { cursor: pointer; }
+.portrait img { width: 100%; height: 100%; object-fit: cover; }
+.portrait input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.portrait:focus-within { outline: 2px solid var(--accent); }
+.portrait-add { position: absolute; right: 2px; bottom: 2px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--paper); font-size: 1rem; display: grid; place-items: center; line-height: 1; }
+.portrait-edit { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+button.link { border: 0; background: none; color: var(--accent); padding: 4px 0; min-height: 32px; text-decoration: underline; }
+.ranger-open { display: flex; align-items: center; gap: 12px; }
+.ranger-open-text { display: grid; }
+.companion-summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+input.used { flex: none; }
+.entry:has(input.used:checked) .entry-name { text-decoration: line-through; opacity: 0.6; }
+.chosen { background: var(--paper); border-left: 3px solid var(--accent); padding: 6px 10px; border-radius: 4px; }
+.chosen p { margin: 4px 0 0; }
+.scenario-log { list-style: none; padding: 0; display: grid; gap: 8px; }
+.scenario-row { display: flex; gap: 8px; align-items: center; }
+.scenario-row input:not(.xp-input) { flex: 1; min-width: 0; }
+.scenario-row .xp-input { width: 6em; flex: none; }
+.scenario-row .danger { width: 44px; flex: none; padding: 0; }
+.actions.wrap { flex-wrap: wrap; }
+.stats.compact .stat { padding: 4px; }
+.stats.compact .stat-value { font-size: 1.2rem; }
+.enemy .stepper { border: 0; }
+.sheet-head .portrait-edit { flex-direction: column; gap: 0; }
+.sheet-head .portrait-edit .link { font-size: 0.8rem; min-height: 24px; }

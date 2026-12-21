@@ -10,6 +10,7 @@ import { CompanionsView } from './CompanionsView.tsx'
 import { LevelsView } from './LevelsView.tsx'
 import { SheetView } from './SheetView.tsx'
 import type { EditorProps } from './shared.ts'
+import { Portrait } from '../Portrait.tsx'
 
 type View = 'sheet' | 'build' | 'levels' | 'companions'
 const VIEWS: [View, string][] = [
@@ -88,11 +89,14 @@ export function RangersPage({ library, rangers }: { library: LibraryState; range
             return (
               <li key={r.id}>
                 <button type="button" className="ranger-open" onClick={() => setOpenId(r.id)}>
+                  <Portrait src={r.portrait} name={r.build.name} size={48} />
+                  <span className="ranger-open-text">
                   <strong>{r.build.name || 'Unnamed ranger'}</strong>
                   <span className="muted">
                     Level {s.level}
                     {s.className ? ` · ${s.className}` : ''}
                     {r.companions.length ? ` · ${r.companions.length} companion${r.companions.length === 1 ? '' : 's'}` : ''}
+                  </span>
                   </span>
                 </button>
                 <div className="actions">

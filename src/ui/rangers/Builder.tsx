@@ -1,13 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { hasHook } from '../../content/library.ts'
 import { IMPROVABLE_STATS, SKILL_KEYS, SKILL_LABELS, STAT_LABELS } from '../../engine/types.ts'
 import { Entry, Picker, Stepper, Toggle } from '../components.tsx'
+import { GearEditor } from './Gear.tsx'
 import { fmt } from '../util.ts'
 import {
   abilityTags,
   byName,
-  classFeatureIds,
-  itemTags,
   limitationTags,
   toEntry,
   toggle,
@@ -206,11 +205,10 @@ function AbilitiesStep({ record, sheet, lib, rules, setBuild }: EditorProps) {
 }
 
 function TraitsStep({ record, sheet, lib, rules, setBuild }: EditorProps) {
-  const [showClass, setShowClass] = useState(false)
-  const classIds = useMemo(() => classFeatureIds(lib), [lib])
   const own = new Set(sheet.classTraitIds)
+  // Class-only traits come with their class and are never bought.
   const entries = lib.tables.traits.all
-    .filter((t) => !own.has(t.id) && (showClass || !classIds.has(t.id) || record.build.traitIds.includes(t.id)))
+    .filter((t) => !own.has(t.id) && (!lib.classOnlyTraits.has(t.id) || record.build.traitIds.includes(t.id)))
     .sort(byName)
     .map((t) => toEntry(t, traitTags))
   const classTraits = sheet.traits.filter((t) => own.has(t.id))
@@ -260,7 +258,6 @@ function TraitsStep({ record, sheet, lib, rules, setBuild }: EditorProps) {
           </select>
         </label>
       )}
-      <Toggle label="Show other classes' traits" checked={showClass} onChange={setShowClass} />
       <Picker
         entries={entries}
         selected={b.traitIds}
@@ -336,63 +333,8 @@ function RecruitmentStep({ record, sheet, rules, setBuild, setRecord }: EditorPr
   )
 }
 
-function GearStep({ record, sheet, lib, setBuild }: EditorProps) {
-  const b = record.build
-  const entries = [...lib.tables.items.all].sort((x, y) => x.kind.localeCompare(y.kind) || byName(x, y)).map((i) => toEntry(i, itemTags))
-  const s = sheet.slots
-  const move = (n: number, d: number) =>
-    setBuild((x) => {
-      const items = [...x.items]
-      const m = n + d
-      if (m < 0 || m >= items.length) return x
-      ;[items[n], items[m]] = [items[m], items[n]]
-      return { ...x, items }
-    })
-  const hasBelt = sheet.items.some((i) => hasHook(i, 'throwingKnifeBelt'))
-  const hasBag = sheet.items.some((i) => hasHook(i, 'scrollBag'))
-  return (
-    <div className="stack">
-      <p className={s.used > s.open ? 'over' : 'muted'}>
-        {s.used} of {s.open} item slots used.
-      </p>
-      <ol className="slots">
-        {b.items.map((id, n) => {
-          const item = lib.tables.items.byId.get(id)
-          return (
-            <li key={`${id}-${n}`} className={n >= s.open ? 'over' : undefined}>
-              <span className="slot-name">{item?.name ?? 'Unknown item'}</span>
-              <span className="actions">
-                <button type="button" aria-label="Move up" disabled={n === 0} onClick={() => move(n, -1)}>
-                  ↑
-                </button>
-                <button type="button" aria-label="Move down" disabled={n === b.items.length - 1} onClick={() => move(n, 1)}>
-                  ↓
-                </button>
-                <button
-                  type="button"
-                  className="danger"
-                  aria-label="Remove"
-                  onClick={() => setBuild((x) => ({ ...x, items: x.items.filter((_, k) => k !== n) }))}
-                >
-                  ×
-                </button>
-              </span>
-            </li>
-          )
-        })}
-        {b.items.length === 0 && <li className="muted">No gear yet. Add items below.</li>}
-      </ol>
-      {hasBelt && <Stepper label="Knives in the belt" value={b.knivesInBelt} onChange={(v) => setBuild((x) => ({ ...x, knivesInBelt: v }))} />}
-      {hasBag && <Stepper label="Scrolls in the bag" value={b.scrollsInBag} onChange={(v) => setBuild((x) => ({ ...x, scrollsInBag: v }))} />}
-      <Picker
-        entries={entries}
-        selected={b.items}
-        addOnly
-        onToggle={(id) => setBuild((x) => ({ ...x, items: [...x.items, id] }))}
-        placeholder="Search items to add"
-      />
-    </div>
-  )
+function GearStep(props: EditorProps) {
+  return <GearEditor {...props} atTable={false} />
 }
 
 function dedupe<T extends { id: string }>(xs: T[]): T[] {

@@ -315,6 +315,12 @@ export function computeRanger(build: RangerBuild, ctx: RangerContext, lib: Libra
     if (tr) classTraits.push(tr)
   }
   const levelTraits = lookup(t.traits.byId, levelTraitIds, 'trait', warnings)
+  const classTraitIds = new Set(classTraits.map((tr) => tr.id))
+  for (const tr of [...chosenTraits, ...levelTraits]) {
+    if (lib.classOnlyTraits.has(tr.id) && !classTraitIds.has(tr.id)) {
+      warnings.push({ code: 'traits.classOnly', message: `${tr.name} is a class trait and only comes with its class.` })
+    }
+  }
   const traits = dedupe([...classTraits, ...chosenTraits, ...levelTraits])
   const traitActive = (hook: HookId) => traits.some((tr) => hasHook(tr, hook))
 
