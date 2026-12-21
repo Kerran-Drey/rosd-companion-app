@@ -1,0 +1,268 @@
+import { describe, expect, it } from 'vitest'
+import type { Ability, Injury, Limitation, RangerClass } from '../content/schema.ts'
+import { hookedItem, hookedTrait, testLibrary, testRules } from '../test/fixtures.ts'
+import { computeRanger, emptyBuild, formatWithDamage, type RangerBuild } from './ranger.ts'
+
+const source = { pack: 'test' }
+const ability = (id: string): Ability => ({ id, name: id, nameHash: id, hooks: [], source, isSpell: false, classOnly: false, rare: false })
+const limitation = (id: string, severity: Limitation['severity'], refund: number): Limitation => ({
+  id, name: id, nameHash: id, hooks: [], source, severity, refund,
+})
+const injury = (id: string, hooks: string[]): Injury => ({ id, name: id, nameHash: id, hooks, source })
+
+const knight: RangerClass = {
+  id: 'class:knight',
+  name: 'Test Knight',
+  nameHash: 'knight',
+  hooks: [],
+  source,
+  buildPoints: 9,
+  stats: { move: 5, fight: 2, shoot: 0, armour: 9, will: 3, health: 15 },
+  skills: { armoury: 2, leadership: 1, traps: -2 },
+  traits: [{ nameHash: 'hap', name: 'hap', ref: 'trait:hap' }],
+  limitations: [{ nameHash: 'cl', name: 'cl', ref: 'limitation:cl' }],
+  innate: [],
+}
+
+const lib = testLibrary({
+  classes: [knight],
+  traits: [
+    hookedTrait('trait:hap', ['heavyArmourProficient'], { buildPoints: 0 }),
+    hookedTrait('trait:insp', ['inspirational']),
+    hookedTrait('trait:hardy', ['endureHardship']),
+    hookedTrait('trait:twf', ['twoWeaponFighter']),
+    hookedTrait('trait:packrat', [], { buildPoints: 1, slotModifier: 1 }),
+  ],
+  limitations: [limitation('limitation:cl', 'class', 0), limitation('limitation:major', 'major', 1), limitation('limitation:minor', 'minor', 0.5), limitation('limitation:minor2', 'minor', 0.5)],
+  abilities: ['a1', 'a2', 'a3', 'a4'].map((a) => ability(`ability:${a}`)),
+  items: [
+    hookedItem('item:heavy', ['heavyArmour']),
+    hookedItem('item:shield', ['shield']),
+    hookedItem('item:2h', ['twoHandedWeapon'], { slotModifier: -1 }),
+    hookedItem('item:hand', ['handWeapon']),
+    hookedItem('item:dagger', ['dagger']),
+    hookedItem('item:rope', []),
+  ],
+  injuries: [injury('injury:leg', ['smashedLeg']), injury('injury:arm', ['crushedArm']), injury('injury:toes', ['lostToes'])],
+})
+
+function build(partial: Partial<RangerBuild>): RangerBuild {
+  return { ...emptyBuild('Tester'), ...partial }
+}
+
+const ctx = { players: 1, campaignXp: 0 }
+
+describe('ranger creation', () => {
+  it('uses the default stats and budget without a class', () => {
+    const sheet = computeRanger(build({}), ctx, lib, testRules)
+    expect(sheet.stats).toEqual(testRules.creation.baseStats)
+    expect(sheet.buildPoints.budget).toBe(12)
+    expect(sheet.buildPoints.remaining).toBe(12)
+    expect(sheet.warnings.map((w) => w.code)).toContain('bp.unspent')
+  })
+
+  it('tracks every build point spend and refund', () => {
+    const sheet = computeRanger(
+      build({
+        classId: 'class:knight',
+        statBuildPoints: { move: 1, will: 1 },
+        skillPoints: { climb: 1, swim: 1, stealth: 1, track: 1, perception: 1, survival: 1, acrobatics: 1, navigation: 1 },
+        abilityIds: ['ability:a1', 'ability:a2'],
+        traitIds: ['trait:insp'],
+        limitationIds: ['limitation:major', 'limitation:minor'],
+        recruitmentBuildPoints: 1,
+      }),
+      ctx,
+      lib,
+      testRules,
+    )
+    expect(sheet.buildPoints).toEqual({
+      budget: 9,
+      stats: 2,
+      skills: 2,
+      abilities: 2,
+      traits: 0.5,
+      limitationRefund: 1.5,
+      recruitment: 1,
+      remaining: 9 - 2 - 2 - 2 - 0.5 + 1.5 - 1,
+    })
+    expect(sheet.stats.move).toBe(6)
+    expect(sheet.stats.will).toBe(4)
+    // Class skill modifiers plus the trait's Leadership bonus.
+    expect(sheet.skills.armoury).toBe(2)
+    expect(sheet.skills.leadership).toBe(1 + 2)
+    expect(sheet.skills.climb).toBe(1)
+    expect(sheet.skills.traps).toBe(-2)
+    // Class trait and class limitation are added automatically.
+    expect(sheet.traits.map((t) => t.id)).toEqual(['trait:hap', 'trait:insp'])
+    expect(sheet.limitations.map((l) => l.id)).toEqual(['limitation:cl', 'limitation:major', 'limitation:minor'])
+  })
+
+  it('flags over-limit choices', () => {
+    const sheet = computeRanger(
+      build({
+        statBuildPoints: { move: 2, fight: 1 },
+        skillPoints: { climb: 3, swim: 1 },
+        abilityIds: ['ability:a1', 'ability:a2', 'ability:a3', 'ability:a4'],
+        traitIds: ['trait:insp', 'trait:hardy', 'trait:packrat'],
+        limitationIds: ['limitation:major', 'limitation:minor', 'limitation:minor2'],
+        recruitmentBuildPoints: 3,
+      }),
+      ctx,
+      lib,
+      testRules,
+    )
+    const codes = sheet.warnings.map((w) => w.code)
+    expect(codes).toEqual(
+      expect.arrayContaining([
+        'stats.tooManyBp',
+        'stats.perStat',
+        'skills.perSkill',
+        'abilities.tooManyBp',
+        'traits.tooManyBp',
+        'limitations.tooMany',
+        'recruitment.tooManyBp',
+      ]),
+    )
+  })
+
+  it('warns about unknown content instead of failing', () => {
+    const sheet = computeRanger(build({ items: ['item:missing'] }), ctx, lib, testRules)
+    expect(sheet.warnings.map((w) => w.code)).toContain('content.missing')
+  })
+})
+
+describe('gear, injuries and conditions', () => {
+  it('applies armour and the heavy armour move penalty', () => {
+    const sheet = computeRanger(build({ items: ['item:heavy', 'item:shield'] }), ctx, lib, testRules)
+    expect(sheet.stats.armour).toBe(9 + 3 + 1)
+    expect(sheet.stats.move).toBe(5 - 2)
+  })
+
+  it('waives the heavy armour move penalty for the proficient trait', () => {
+    const sheet = computeRanger(build({ classId: 'class:knight', items: ['item:heavy'] }), ctx, lib, testRules)
+    expect(sheet.stats.move).toBe(5)
+    expect(sheet.stats.armour).toBe(9 + 3)
+  })
+
+  it('adds weapon damage modifiers once per weapon kind', () => {
+    const sheet = computeRanger(build({ items: ['item:2h', 'item:2h'] }), ctx, lib, testRules)
+    expect(sheet.damage.fight).toBe(3)
+    expect(formatWithDamage(sheet.stats.fight, sheet.damage.fight)).toBe('1 (+3d)')
+  })
+
+  it('gives a two-weapon fighter extra damage with a hand weapon and dagger', () => {
+    const without = computeRanger(build({ items: ['item:hand', 'item:dagger'] }), ctx, lib, testRules)
+    const withTrait = computeRanger(build({ traitIds: ['trait:twf'], items: ['item:hand', 'item:dagger'] }), ctx, lib, testRules)
+    expect(without.damage.fight).toBe(0)
+    expect(withTrait.damage.fight).toBe(1)
+  })
+
+  it('applies injuries, including the same injury twice', () => {
+    const sheet = computeRanger(build({ injuries: ['injury:leg', 'injury:arm', 'injury:toes', 'injury:toes'] }), ctx, lib, testRules)
+    expect(sheet.stats.move).toBe(5 - 1 - 0.5 - 0.5)
+    expect(sheet.stats.fight).toBe(0)
+    expect(sheet.baseStats.move).toBe(5)
+  })
+
+  it('applies poison, bad wounds and hunger', () => {
+    const conditions = { poisonedOrDiseased: true, badlyWounded: true, hunger: 2 }
+    const sheet = computeRanger(build({ conditions }), ctx, lib, testRules)
+    expect(sheet.stats).toMatchObject({ fight: 0, shoot: 0, will: 2, health: 15 - 2 - 4 - 6 })
+    expect(sheet.warnings.map((w) => w.code)).toContain('condition.poisoned')
+    const hardy = computeRanger(build({ traitIds: ['trait:hardy'], conditions: { ...conditions, poisonedOrDiseased: false, badlyWounded: false } }), ctx, lib, testRules)
+    expect(hardy.stats.health).toBe(15 - 2)
+  })
+})
+
+describe('levelling', () => {
+  it('derives level from campaign XP plus the starting level', () => {
+    expect(computeRanger(build({}), { players: 1, campaignXp: 25 }, lib, testRules).level).toBe(2)
+    expect(computeRanger(build({ startingLevel: 3 }), { players: 1, campaignXp: 20 }, lib, testRules).level).toBe(4)
+  })
+
+  it('applies each level choice and the rotation', () => {
+    const sheet = computeRanger(
+      build({
+        limitationIds: ['limitation:minor'],
+        levels: [
+          { kind: 'skills', skills: { climb: 1, swim: 1, track: 1 } },
+          { kind: 'stats', stat: 'fight' },
+          { kind: 'recruitment' },
+          { kind: 'heroic', abilityId: 'ability:a3' },
+          { kind: 'buyOffLimitation', limitationId: 'limitation:minor' },
+          { kind: 'trait', traitId: 'trait:insp' },
+        ],
+      }),
+      { players: 1, campaignXp: xpFor(6) },
+      lib,
+      testRules,
+    )
+    expect(sheet.level).toBe(6)
+    expect(sheet.skills.climb).toBe(1)
+    expect(sheet.stats.fight).toBe(2)
+    expect(sheet.baseRecruitmentPoints).toBe(85)
+    expect(sheet.abilities.map((a) => a.id)).toEqual(['ability:a3'])
+    expect(sheet.limitations).toEqual([])
+    expect(sheet.boughtOffLimitations.map((l) => l.id)).toEqual(['limitation:minor'])
+    expect(sheet.traits.map((t) => t.id)).toEqual(['trait:insp'])
+    expect(sheet.warnings.map((w) => w.code)).not.toContain('level.wrongBonus')
+  })
+
+  it('lets a limitation be bought off at any level, not only the first four', () => {
+    const levels = Array.from({ length: 7 }, () => ({ kind: 'none' as const }))
+    const sheet = computeRanger(
+      build({ limitationIds: ['limitation:minor'], levels: [...levels, { kind: 'buyOffLimitation', limitationId: 'limitation:minor' }] }),
+      { players: 1, campaignXp: xpFor(8) },
+      lib,
+      testRules,
+    )
+    expect(sheet.limitations).toEqual([])
+  })
+
+  it('flags a choice that does not match the level bonus, caps and pending levels', () => {
+    const sheet = computeRanger(
+      build({
+        levels: [
+          { kind: 'recruitment' },
+          { kind: 'stats', stat: 'fight' },
+          { kind: 'none' },
+          { kind: 'skills', skills: { climb: 2 } },
+        ],
+      }),
+      { players: 1, campaignXp: xpFor(3) },
+      lib,
+      testRules,
+    )
+    const codes = sheet.warnings.map((w) => w.code)
+    expect(codes).toContain('level.wrongBonus')
+    expect(codes).toContain('level.unchosen')
+    expect(codes).toContain('level.ahead')
+  })
+
+  it('warns when a stat passes its levelling cap', () => {
+    const sheet = computeRanger(
+      build({ statBuildPoints: { move: 1 }, levels: [{ kind: 'none' }, { kind: 'stats', stat: 'move' }] }),
+      { players: 1, campaignXp: xpFor(2) },
+      lib,
+      testRules,
+    )
+    expect(sheet.stats.move).toBe(7)
+    expect(sheet.warnings.map((w) => w.code)).toContain('stats.cap')
+  })
+})
+
+describe('recruitment on the sheet', () => {
+  it('adds the full Leadership skill, including class and trait bonuses', () => {
+    const sheet = computeRanger(build({ classId: 'class:knight', traitIds: ['trait:insp'], recruitmentBuildPoints: 1 }), ctx, lib, testRules)
+    expect(sheet.recruitment.totalRecruitmentPoints).toBe(80 + 20 + 1 + 2)
+  })
+})
+
+function xpFor(level: number): number {
+  let xp = 0
+  for (let l = 1; l <= level; l++) {
+    xp += testRules.levelling.xpBands.find((b) => l >= b.fromLevel && l <= b.toLevel)!.cost
+  }
+  return xp
+}

@@ -1,0 +1,121 @@
+# Rangers of Shadow Deep Companion
+
+An unofficial, free, offline companion app for *Rangers of Shadow Deep*: ranger
+sheets, levelling, companions and campaign tracking at the table.
+
+**The app ships no book content.** No names, rules text, stat lines or tables
+from the books are in this repository or in the build. Each player supplies
+their own: for now by importing the Database tab of their character sheet,
+later by pointing the app at their own PDFs. Everything they import stays on
+their device.
+
+The one exception is the author's own homebrew, which ships built in: the
+Blood Knight class (with its traits, limitations, Vampiric Bite and Swarm of
+Bats) and the Throwing Knife Belt and Scroll Bag items.
+
+## Status
+
+| Phase | What | State |
+| --- | --- | --- |
+| 1 | Rules engine ported from the sheet, with tests | done |
+| 2 | Personal content pack from the sheet's Database tab | done |
+| 3 | Ranger builder and playable sheet | next |
+| 4 | Campaign, encounters, linked party sessions | started (party XP only) |
+| 5 | PDF importer | planned |
+| 6 | Publish | planned |
+
+## Stack
+
+React + TypeScript, built with Vite as an installable PWA (works offline).
+Zod validates every content table and rules file, Dexie stores packs in
+IndexedDB, Vitest runs the tests.
+
+```sh
+npm install
+npm run dev        # local app
+npm test           # unit tests
+npm run build      # production build in dist/
+```
+
+## How content works
+
+- **Content packs** (`src/content/schema.ts`) hold typed tables: items, heroic
+  abilities and spells, traits, limitations, classes, injuries, companions and
+  enemies. Every entry has an id built from a hash of its normalized name, so
+  two devices that imported the same book agree on ids.
+- **Rules tables** (`src/engine/rules.ts`) hold every number the engine needs:
+  XP costs, the level bonus rotation, recruitment multipliers, stat caps,
+  item slots, gear and injury effects. They come from the player's rulebook
+  too. A pack can carry them, or they can be loaded as their own JSON file.
+- **Rule hooks** (`src/content/hooks.ts`) link the few entries that need code,
+  such as the trait that cancels the heavy armour Move penalty. The code holds
+  only the SHA-256 of each name; the hook attaches when an imported entry's
+  name hashes to it.
+
+### Importing your sheet
+
+1. In Google Sheets, open the **Database** tab and choose
+   *File > Download > Comma-separated values (current sheet)*.
+2. In the app, open **Content** and import that CSV.
+3. Import your rules tables JSON (same button as packs).
+
+Or build a pack file on the command line:
+
+```sh
+npm run pack:build -- database.csv rules.json my.pack.json
+```
+
+Never commit these files: `.gitignore` already excludes `*.csv`,
+`*.pack.json` and `fixtures/private/`.
+
+## The engine
+
+`src/engine` is pure TypeScript with no UI code:
+
+- `xp.ts`: one XP curve derived from the rules bands (level, overflow, next level, bonus rotation)
+- `recruitment.ts`: total RP and companion limit by player count
+- `slots.ts`: open item slots, with the knife, scroll, spellbook and favoured-item rules
+- `ranger.ts`: the whole ranger sheet (build points, stats, skills, gear, injuries, conditions, levelling, RP, slots)
+- `campaign.ts`: party XP from the scenario log, and encounter XP
+- `companion.ts`: companion stat lines with injuries and conditions
+
+### Fixed from the sheet
+
+- The level threshold table disagreed with the XP cost formula from level 26
+  (it used the next band's cost for levels 26 to 30). Both now come from one
+  set of bands.
+- Levelling is no longer capped at 20; it runs as far as the rules bands go.
+- Limitations can be bought off at any level (the sheet's helper only saw levels 1 to 4).
+- Total RP adds the full Leadership skill (class, level-ups and traits), as the rulebook says.
+- Parties of 5 or more use the 4-player row with a warning, instead of 0 RP.
+- Trait item-slot modifiers count (the sheet only looked them up for items).
+- A throwing knife master's knives take ceil(n / 2) slots, and a scrollmaster's
+  scrolls ceil(n / 3) slots, matching the rules the sheet described.
+- Several companions per ranger.
+
+## Tests
+
+`npm test` runs the unit tests, which use made-up rules numbers and invented
+names on purpose.
+
+`tests/private` reproduces real ranger sheets against the real rules. Its
+fixtures contain book content, so they live in `fixtures/private/`, which git
+ignores. To run them, put there:
+
+- `personal.pack.json` (from `npm run pack:build` with your Database tab and rules tables)
+- one or more `*.ranger.json` files describing a ranger and the values the sheet shows
+
+Without them the private tests are skipped.
+
+### Publishing gate
+
+After a build, check that no book content slipped in:
+
+```sh
+npm run check:content-free -- fixtures/private/personal.pack.json dist src tests scripts
+```
+
+## Legal
+
+Unofficial fan-made tool, not affiliated with or endorsed by the author or
+publisher of *Rangers of Shadow Deep*.
