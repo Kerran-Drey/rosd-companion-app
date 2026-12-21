@@ -69,7 +69,9 @@ from the player's library, so the code needs no book names.
 Companions track progression points. When the rules tables have a
 `companionProgression` list (rows of `points`, `reward` and `amount`, where the
 reward is a stat, `fightOrShoot`, `skill` with an optional `max`, or
-`heroicAbility`), fixed rewards apply on their own and the player picks the
+`heroicAbility`), or when an imported GM tab has a companion progression
+box (read by `src/engine/progression-import.ts`), fixed rewards apply on
+their own and the player picks the
 rest. Without the table, stat changes can be entered by hand. A companion's
 gear starts from its listing and can be changed like a ranger's. The Rangers
 tab lists every companion across all rangers.

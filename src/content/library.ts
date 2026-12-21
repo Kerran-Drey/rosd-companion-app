@@ -25,6 +25,7 @@ type EntryOf = {
   companions: Companion
   enemies: Enemy
 }
+import { progressionFromQuickRules } from '../engine/progression-import.ts'
 
 export interface TableIndex<T extends { id: string; nameHash: string }> {
   all: T[]
@@ -74,7 +75,12 @@ export function buildLibrary(packs: ContentPack[]): Library {
   const tables = Object.fromEntries(
     TABLES.map((t) => [t, indexTable(merged[t] as { id: string; nameHash: string }[])]),
   ) as unknown as Library['tables']
-  return { tables, rules, packs: packs.map((p) => p.id), classOnlyTraits: classOnlyTraits(tables), quickRules: [...quickRules.values()] }
+  const quick = [...quickRules.values()]
+  if (rules && !rules.companionProgression?.length) {
+    const companionProgression = progressionFromQuickRules(quick)
+    if (companionProgression) rules = { ...rules, companionProgression }
+  }
+  return { tables, rules, packs: packs.map((p) => p.id), classOnlyTraits: classOnlyTraits(tables), quickRules: quick }
 }
 
 /**
