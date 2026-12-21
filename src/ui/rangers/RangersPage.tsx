@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { computeCompanion } from '../../engine/companion.ts'
 import { computeRanger, type RangerBuild } from '../../engine/ranger.ts'
 import { newRanger, parseRangerJson, rangerToJson, type RangerRecord } from '../../storage/rangers.ts'
 import { ConfirmButton } from '../components.tsx'
@@ -23,6 +24,7 @@ const VIEWS: [View, string][] = [
 
 export function RangersPage({ library, rangers }: { library: LibraryState; rangers: RangersState }) {
   const [openId, setOpenId] = useState<string>()
+  const [openCompanion, setOpenCompanion] = useState<number>()
   const [message, setMessage] = useState<string>()
   const lib = library.library
   const rules = lib.rules
@@ -38,7 +40,19 @@ export function RangersPage({ library, rangers }: { library: LibraryState; range
 
   const open = rangers.rangers.find((r) => r.id === openId)
   if (open) {
-    return <RangerEditor key={open.id} record={open} library={library} rangers={rangers} onClose={() => setOpenId(undefined)} />
+    return (
+      <RangerEditor
+        key={open.id}
+        record={open}
+        library={library}
+        rangers={rangers}
+        openCompanion={openCompanion}
+        onClose={() => {
+          setOpenId(undefined)
+          setOpenCompanion(undefined)
+        }}
+      />
+    )
   }
 
   async function create() {
@@ -111,6 +125,43 @@ export function RangersPage({ library, rangers }: { library: LibraryState; range
           })}
         </ul>
       )}
+      {rangers.rangers.some((r) => r.companions.length > 0) && (
+        <>
+          <h3>Companions</h3>
+          <ul className="packs">
+            {rangers.rangers.flatMap((r) =>
+              r.companions.map((c, n) => {
+                const cs = computeCompanion(c, lib, rules)
+                const health = typeof cs.stats.health === 'number' ? cs.stats.health : undefined
+                const name = c.name || cs.companion?.name || 'Companion'
+                return (
+                  <li key={`${r.id}-${n}`} className="ranger-card themed" style={themeStyle(r.theme)}>
+                    <button
+                      type="button"
+                      className="ranger-open"
+                      onClick={() => {
+                        setOpenCompanion(n)
+                        setOpenId(r.id)
+                      }}
+                    >
+                      <Portrait src={c.portrait} name={name} size={40} />
+                      <span className="ranger-open-text">
+                        <strong>{name}</strong>
+                        <span className="muted">
+                          {c.name && cs.companion ? `${cs.companion.name} · ` : ''}
+                          {r.build.name || 'Unnamed ranger'}
+                          {health !== undefined ? ` · Health ${health - c.wounds}/${health}` : ''}
+                          {c.progressionPoints ? ` · ${c.progressionPoints} PP` : ''}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                )
+              }),
+            )}
+          </ul>
+        </>
+      )}
       <p className="muted">Rangers are saved on this device. A ranger file holds only ids and your choices, so it is safe to share.</p>
     </section>
   )
@@ -120,14 +171,16 @@ function RangerEditor({
   record,
   library,
   rangers,
+  openCompanion,
   onClose,
 }: {
   record: RangerRecord
   library: LibraryState
   rangers: RangersState
+  openCompanion?: number
   onClose: () => void
 }) {
-  const [view, setView] = useState<View>(record.build.name ? 'sheet' : 'build')
+  const [view, setView] = useState<View>(openCompanion !== undefined ? 'companions' : record.build.name ? 'sheet' : 'build')
   const lib = library.library
   const rules = lib.rules!
   const { update } = rangers
@@ -160,7 +213,7 @@ function RangerEditor({
       {view === 'sheet' && <SheetView {...props} />}
       {view === 'build' && <Builder {...props} />}
       {view === 'levels' && <LevelsView {...props} />}
-      {view === 'companions' && <CompanionsView {...props} />}
+      {view === 'companions' && <CompanionsView {...props} openIndex={openCompanion} />}
     </section>
   )
 }

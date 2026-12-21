@@ -66,6 +66,14 @@ book pack and can be exported as `my-homebrew.pack.json` to share with a
 group. For rule effects, "Works like" copies the hooks of an existing entry
 from the player's library, so the code needs no book names.
 
+Companions track progression points. When the rules tables have a
+`companionProgression` list (rows of `points`, `reward` and `amount`, where the
+reward is a stat, `fightOrShoot`, `skill` with an optional `max`, or
+`heroicAbility`), fixed rewards apply on their own and the player picks the
+rest. Without the table, stat changes can be entered by hand. A companion's
+gear starts from its listing and can be changed like a ranger's. The Rangers
+tab lists every companion across all rangers.
+
 The **Scenario** tab holds the scenario being played: the enemies on the
 table with their stat lines and defeat counters, other XP, and notes. One
 button adds the total to the next empty row of the campaign log (and,

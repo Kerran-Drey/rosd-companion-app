@@ -58,6 +58,20 @@ export const itemEffectSchema = z.object({
   shootDamage: z.number().optional(),
 })
 
+/**
+ * One row of the companion progression table: the reward a companion gets
+ * once it has this many progression points. `fightOrShoot`, `skill` and
+ * `heroicAbility` are choices the player makes; the rest apply by themselves.
+ */
+export const companionProgressionRowSchema = z.object({
+  points: z.number().int().positive(),
+  reward: z.enum(['move', 'fight', 'shoot', 'armour', 'will', 'health', 'fightOrShoot', 'skill', 'heroicAbility']),
+  /** Size of a stat or skill gain. */
+  amount: z.number().default(1),
+  /** Highest a skill may reach through progression. */
+  max: z.number().optional(),
+})
+
 export const rulesTablesSchema = z.object({
   /** Free text such as the book and printing the numbers came from. */
   source: z.string().optional(),
@@ -110,6 +124,8 @@ export const rulesTablesSchema = z.object({
   injuryEffects: z.record(hookId, statDelta),
   /** Skill bonuses granted by traits, keyed by hook id. */
   traitSkillBonuses: z.record(hookId, skillDelta),
+  /** Companion progression table, optional in older rules files. */
+  companionProgression: z.array(companionProgressionRowSchema).optional(),
   conditions: z.object({
     /** Older rules files: one entry for both conditions, used as the disease effect. */
     poisonedOrDiseased: statDelta.optional(),
@@ -128,6 +144,7 @@ export const rulesTablesSchema = z.object({
 })
 
 export type RulesTables = z.infer<typeof rulesTablesSchema>
+export type CompanionProgressionRow = z.infer<typeof companionProgressionRowSchema>
 export type XpBand = z.infer<typeof xpBandSchema>
 export type PlayerCountRow = z.infer<typeof playerCountRowSchema>
 export type ItemEffect = z.infer<typeof itemEffectSchema>

@@ -1,8 +1,9 @@
 import type { Library } from '../content/library.ts'
-import type { Companion } from '../content/schema.ts'
+import { nameKey } from '../content/names.ts'
+import type { Ability, Companion } from '../content/schema.ts'
 import { POISON_NOTE } from './ranger.ts'
-import type { RulesTables } from './rules.ts'
-import type { Stats, Warning } from './types.ts'
+import type { CompanionProgressionRow, RulesTables } from './rules.ts'
+import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, type SkillKey, type StatKey, type Stats, type Warning } from './types.ts'
 
 export interface CompanionState {
   /** Player's name for this companion. */
@@ -15,17 +16,79 @@ export interface CompanionState {
   badlyWounded: boolean
   /** Hunger level shared with the ranger. */
   hunger: number
-  /** Stat increases from companion progression. */
+  /** Manual stat adjustments, on top of progression rewards. */
   progression: Partial<Stats>
+  /** Progression points earned so far. */
+  progressionPoints?: number
+  /** Reward choices by the table row's points: a stat, skill key or ability id. */
+  progressionChoices?: Record<string, string>
+  gear?: CompanionGear[]
   hardy: boolean
+}
+
+export interface CompanionGear {
+  name: string
+  /** The library item, when the name matches one. */
+  itemId?: string
+}
+
+export interface ProgressionStep {
+  row: CompanionProgressionRow
+  reached: boolean
+  /** The player's choice, for rewards that need one. */
+  choice?: string
+  /** Reached, but the reward still needs a choice. */
+  pending: boolean
 }
 
 export interface CompanionSheet {
   name: string
   companion: Companion | undefined
   stats: Partial<Record<keyof Stats, number | null>>
+  /** Skills from the companion's listing, with progression gains. */
+  skills: Partial<Record<SkillKey, number>>
+  /** Heroic abilities chosen through progression. */
+  abilities: Ability[]
+  progression: { steps: ProgressionStep[]; next: number | undefined }
+  gear: CompanionGear[]
   recruitmentCost: number | null
   warnings: Warning[]
+}
+
+const STAT_SET = new Set<string>(STAT_KEYS)
+const SKILL_SET = new Set<string>(SKILL_KEYS)
+
+/** Skill bonuses written in a companion's listing, such as "Climb +2, Stealth +4". */
+export function parseCompanionSkills(text: string | undefined): Partial<Record<SkillKey, number>> {
+  const out: Partial<Record<SkillKey, number>> = {}
+  if (!text) return out
+  for (const k of SKILL_KEYS) {
+    const label = SKILL_LABELS[k].replace(/ /g, '\\s*')
+    const m = new RegExp(`\\b${label}\\s*([+-]\\s*\\d+)`, 'i').exec(text)
+    if (m) out[k] = Number(m[1].replace(/\s/g, ''))
+  }
+  return out
+}
+
+/** The companion's listed gear, split into items and matched to the library by name. */
+export function startingGear(companion: Companion | undefined, lib: Library): CompanionGear[] {
+  if (!companion?.gear) return []
+  return companion.gear
+    .split(/[,;\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((name) => ({ name, itemId: findItem(name, lib) }))
+}
+
+function findItem(name: string, lib: Library): string | undefined {
+  const key = nameKey(name)
+  const items = lib.tables.items.all
+  return (items.find((i) => nameKey(i.name) === key) ?? items.find((i) => nameKey(i.name) === key.replace(/s$/, '')))?.id
+}
+
+/** What a progression row's reward needs the player to pick, if anything. */
+export function needsChoice(row: CompanionProgressionRow): boolean {
+  return row.reward === 'fightOrShoot' || row.reward === 'skill' || row.reward === 'heroicAbility'
 }
 
 /**
@@ -36,9 +99,20 @@ export interface CompanionSheet {
 export function computeCompanion(state: CompanionState, lib: Library, rules: RulesTables): CompanionSheet {
   const warnings: Warning[] = []
   const companion = lib.tables.companions.byId.get(state.companionId)
+  const gear = state.gear ?? startingGear(companion, lib)
   if (!companion) {
     warnings.push({ code: 'content.missing', message: `Unknown companion "${state.companionId}".` })
-    return { name: state.name, companion, stats: {}, recruitmentCost: null, warnings }
+    return {
+      name: state.name,
+      companion,
+      stats: {},
+      skills: {},
+      abilities: [],
+      progression: { steps: [], next: undefined },
+      gear,
+      recruitmentCost: null,
+      warnings,
+    }
   }
   const stats: Partial<Record<keyof Stats, number | null>> = { ...companion.stats }
   const add = (k: keyof Stats, v: number) => {
@@ -46,6 +120,42 @@ export function computeCompanion(state: CompanionState, lib: Library, rules: Rul
     if (typeof cur === 'number') stats[k] = cur + v
   }
   for (const [k, v] of Object.entries(state.progression)) add(k as keyof Stats, v ?? 0)
+
+  // --- Progression ---------------------------------------------------------
+  const skills = parseCompanionSkills(companion.traitsAndSkills)
+  const abilities: Ability[] = []
+  const points = state.progressionPoints ?? 0
+  const choices = state.progressionChoices ?? {}
+  const rows = [...(rules.companionProgression ?? [])].sort((a, b) => a.points - b.points)
+  const steps: ProgressionStep[] = rows.map((row) => {
+    const reached = points >= row.points
+    const choice = choices[String(row.points)]
+    let pending = false
+    if (reached) {
+      if (row.reward === 'fightOrShoot') {
+        if (choice === 'fight' || choice === 'shoot') add(choice, row.amount)
+        else pending = true
+      } else if (row.reward === 'skill') {
+        if (choice && SKILL_SET.has(choice)) {
+          const k = choice as SkillKey
+          const raised = (skills[k] ?? 0) + row.amount
+          skills[k] = row.max === undefined ? raised : Math.min(row.max, raised)
+        } else pending = true
+      } else if (row.reward === 'heroicAbility') {
+        const ability = choice ? lib.tables.abilities.byId.get(choice) : undefined
+        if (ability) abilities.push(ability)
+        else if (choice) warnings.push({ code: 'content.missing', message: `Unknown ability "${choice}".` })
+        else pending = true
+      } else if (STAT_SET.has(row.reward)) {
+        add(row.reward as StatKey, row.amount)
+      }
+    }
+    return { row, reached, choice, pending }
+  })
+  for (const s of steps.filter((x) => x.pending)) {
+    warnings.push({ code: 'companion.progressionChoice', message: `Choose the reward for ${s.row.points} progression points.` })
+  }
+  const next = rows.find((r) => r.points > points)?.points
   for (const id of state.injuries) {
     const injury = lib.tables.injuries.byId.get(id)
     for (const hook of injury?.hooks ?? []) {
@@ -66,7 +176,17 @@ export function computeCompanion(state: CompanionState, lib: Library, rules: Rul
     const per = state.hardy ? rules.conditions.hungerHealthPerLevelHardy : rules.conditions.hungerHealthPerLevel
     add('health', -state.hunger * per)
   }
-  return { name: state.name, companion, stats, recruitmentCost: companion.recruitmentCost, warnings }
+  return {
+    name: state.name,
+    companion,
+    stats,
+    skills,
+    abilities,
+    progression: { steps, next },
+    gear,
+    recruitmentCost: companion.recruitmentCost,
+    warnings,
+  }
 }
 
 export interface CompanionBudget {
