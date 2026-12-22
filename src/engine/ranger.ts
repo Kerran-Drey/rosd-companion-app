@@ -419,7 +419,7 @@ export function computeRanger(build: RangerBuild, ctx: RangerContext, lib: Libra
   }
 
   // --- Recruitment --------------------------------------------------------
-  const baseRecruitmentPoints = c.baseRecruitmentPoints + recruitmentLevels * lv.recruitmentPointsPerLevel
+  const baseRecruitmentPoints = (cls?.recruitmentPoints ?? c.baseRecruitmentPoints) + recruitmentLevels * lv.recruitmentPointsPerLevel
   const recruitment = computeRecruitment(
     {
       players: ctx.players,

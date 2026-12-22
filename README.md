@@ -5,9 +5,9 @@ sheets, levelling, companions and campaign tracking at the table.
 
 **The app ships no book content.** No names, rules text, stat lines or tables
 from the books are in this repository or in the build. Each player supplies
-their own: for now by importing the Database tab of their character sheet,
-later by pointing the app at their own PDFs. Everything they import stays on
-their device.
+their own, by pointing the app at their own rulebook PDFs or by importing the
+Database tab of their character sheet. Everything they import stays on their
+device.
 
 The one exception is the author's own homebrew, which ships built in: the
 Blood Knight class (with its traits, limitations, Vampiric Bite and Swarm of
@@ -21,7 +21,7 @@ Bats) and the Throwing Knife Belt and Scroll Bag items.
 | 2 | Personal content pack from the sheet's Database tab | done |
 | 3 | Ranger builder and playable sheet | done |
 | 4 | Campaign, encounters, linked party sessions | started (party XP only) |
-| 5 | PDF importer | planned |
+| 5 | PDF importer | Deluxe Edition and A Gathering of Heroes |
 | 6 | Publish | planned |
 
 ## Rangers
@@ -116,6 +116,38 @@ npm run build      # production build in dist/
   only the SHA-256 of each name; the hook attaches when an imported entry's
   name hashes to it.
 
+### Importing a rulebook PDF
+
+In **Content**, choose a PDF under *Import a rulebook*: the Deluxe Edition
+first, then A Gathering of Heroes. The PDF is read on the device (with pdf.js,
+which also works offline), never uploaded and not kept. A review screen shows
+what was found, asks for anything the book does not print, and lists the
+numbers that change. Nothing is saved before that.
+
+The code is in `src/pdf`:
+
+- `text.ts`, `stat-blocks.ts` and `flow.ts` rebuild lines, stat tables and
+  reading order from positioned text. They know nothing about a book.
+- `recipes.ts` says where each supported book keeps its lists. A heading is
+  stored as a hash, so the code holds no book text, and a printing with
+  shifted pages still works. To add a book, add a recipe.
+- `rules-text.ts` reads the rules tables' numbers out of sentences and tables.
+- `import-book.ts` puts it together into a content pack (`kind: 'pdf'`), and
+  `review.ts` applies the player's corrections.
+
+A book always wins over the sheet, whichever was imported first: its entries
+replace the sheet's, with the book's own descriptions, and so do its rules
+tables. Sheet entries that differ only by a typo, a plural or a note in
+brackets are treated as the book's entry, and saved rangers follow along
+(`src/content/library.ts`). Homebrew and entries the books do not have stay.
+
+Only one printing of each book has been tested. If another one gives other
+counts, the review screen says so. On the command line:
+
+```sh
+npm run pack:pdf -- core.pdf heroes.pdf   # writes core.pack.json, heroes.pack.json
+```
+
 ### Importing your sheet
 
 1. In Google Sheets, open the **Database** tab and choose
@@ -169,6 +201,8 @@ ignores. To run them, put there:
 - `personal.pack.json` (from `npm run pack:build` with your Database tab and rules tables)
 - one or more `*.ranger.json` files describing a ranger and the values the sheet shows
 
+- `core.pdf` and `heroes.pdf`, your own rulebooks, to test the PDF importer
+
 Without them the private tests are skipped.
 
 ### Publishing gate
@@ -178,6 +212,8 @@ After a build, check that no book content slipped in:
 ```sh
 npm run check:content-free -- fixtures/private/personal.pack.json dist src tests scripts
 ```
+
+Run it with the packs from `npm run pack:pdf` as well.
 
 ## Legal
 

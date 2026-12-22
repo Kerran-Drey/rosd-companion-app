@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { followAliases } from './content/library.ts'
 import { CampaignPage } from './ui/CampaignPage.tsx'
 import { LibraryPage } from './ui/LibraryPage.tsx'
 import { RangersPage } from './ui/rangers/RangersPage.tsx'
@@ -20,10 +21,14 @@ const TABS: [Tab, string][] = [
 
 export default function App() {
   const state = useLibrary()
-  const rangers = useRangers()
+  const saved = useRangers()
   const [campaign, setCampaign] = useStoredState('campaign', emptyCampaign)
-  const [scenario, setScenario] = useStoredState('currentScenario', emptyScenario)
+  const [savedScenario, setScenario] = useStoredState('currentScenario', emptyScenario)
   const [notes, setNotes] = useStoredState('quickNotes', emptyQuickNotes)
+  // Rangers made before a book was imported can point at sheet entries that the book replaced.
+  const aliases = state.library.aliases
+  const rangers = useMemo(() => ({ ...saved, rangers: followAliases(saved.rangers, aliases) }), [saved, aliases])
+  const scenario = useMemo(() => followAliases(savedScenario, aliases), [savedScenario, aliases])
   const [chosen, setTab] = useState<Tab>()
   // Open on the rangers when rules are already loaded, otherwise on the library.
   const tab: Tab = chosen ?? (state.startedWithRules ? 'rangers' : 'library')

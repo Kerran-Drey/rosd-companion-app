@@ -38,6 +38,18 @@ describe('item slots', () => {
     expect(slots({ items: [knife, knife, knife] }).modifier).toBe(1)
   })
 
+  it('makes the first dagger free when the rules say so and there is no free knife', () => {
+    const dagger = hookedItem('item:dagger', ['dagger'])
+    const lightDagger = hookedItem('item:lightDagger', ['dagger'], { slotModifier: 1 })
+    const rules = { ...testRules, itemSlots: { ...testRules.itemSlots, firstDaggerFree: true } }
+    const modifier = (items: SlotInput['items']) =>
+      computeSlots({ items, traits: [], knivesInBelt: 0, scrollsInBag: 0 }, rules).modifier
+    expect(slots({ items: [dagger] }).modifier).toBe(0)
+    expect(modifier([dagger, dagger])).toBe(1)
+    expect(modifier([dagger, knife])).toBe(1)
+    expect(modifier([lightDagger])).toBe(1)
+  })
+
   it('fits two knives per slot for a throwing knife master', () => {
     // 5 knives: 1 free, 4 more need 2 slots, so 3 of the 5 entries are free.
     expect(slots({ items: Array(5).fill(knife), traits: [master] }).modifier).toBe(3)
