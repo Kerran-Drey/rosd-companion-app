@@ -71,6 +71,18 @@ function blank(table: TableName): ContentPack[TableName][number] {
 }
 
 /** Forms for the player's own homebrew, saved as one pack on the device. */
+/** What the "New …" button makes, per table. */
+const SINGULAR: Record<TableName, string> = {
+  items: 'item',
+  abilities: 'ability or spell',
+  traits: 'trait',
+  limitations: 'limitation',
+  injuries: 'injury',
+  companions: 'companion',
+  enemies: 'enemy',
+  classes: 'class',
+}
+
 export function HomebrewEditor({ state }: { state: LibraryState }) {
   const stored = state.stored.find((s) => s.id === HOMEBREW_EDIT_PACK_ID)?.pack
   const pack = stored ?? emptyHomebrewPack()
@@ -155,7 +167,7 @@ export function HomebrewEditor({ state }: { state: LibraryState }) {
           </ul>
           <div className="actions wrap">
             <button type="button" className="primary" onClick={() => setDraft(blank(table))}>
-              New {TABLE_LABELS.find(([t]) => t === table)![1].toLowerCase().replace(/s$/, '').replace('abilities and spell', 'ability or spell')}
+              New {SINGULAR[table]}
             </button>
             {total > 0 && (
               <button type="button" onClick={() => download('my-homebrew.pack.json', packToJson(pack))}>

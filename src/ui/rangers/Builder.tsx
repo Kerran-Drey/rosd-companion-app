@@ -8,6 +8,7 @@ import { fmt } from '../util.ts'
 import {
   abilityTags,
   byName,
+  generalTraitRules,
   limitationTags,
   toEntry,
   toggle,
@@ -21,12 +22,15 @@ type Step = (typeof STEPS)[number]
 /** The guided creation steps, with the build point tracker always in view. */
 export function Builder(props: EditorProps) {
   const [step, setStep] = useState<Step>('Background')
-  const i = STEPS.indexOf(step)
+  // Without trait or limitation rules (such as the core book alone) those steps have nothing to pick.
+  const { traits, limitations } = generalTraitRules(props.lib)
+  const steps = STEPS.filter((s) => (s !== 'Traits' || traits) && (s !== 'Limitations' || limitations))
+  const i = steps.indexOf(step)
   const bp = props.sheet.buildPoints
   return (
     <div className="builder">
       <nav className="steps" aria-label="Creation steps">
-        {STEPS.map((s, n) => (
+        {steps.map((s, n) => (
           <button key={s} type="button" aria-pressed={s === step} onClick={() => setStep(s)}>
             <span className="muted">{n + 1}</span> {s}
           </button>
@@ -46,7 +50,7 @@ export function Builder(props: EditorProps) {
       </section>
 
       <div className="bp-bar" role="status">
-        <button type="button" disabled={i === 0} onClick={() => setStep(STEPS[i - 1])} aria-label="Previous step">
+        <button type="button" disabled={i === 0} onClick={() => setStep(steps[i - 1])} aria-label="Previous step">
           ‹
         </button>
         <div className={bp.remaining < 0 ? 'bp over' : bp.remaining === 0 ? 'bp done' : 'bp'}>
@@ -57,7 +61,7 @@ export function Builder(props: EditorProps) {
             {bp.limitationRefund ? ` · refund +${fmt(bp.limitationRefund)}` : ''}
           </div>
         </div>
-        <button type="button" disabled={i === STEPS.length - 1} onClick={() => setStep(STEPS[i + 1])} aria-label="Next step">
+        <button type="button" disabled={i === steps.length - 1} onClick={() => setStep(steps[i + 1])} aria-label="Next step">
           ›
         </button>
       </div>

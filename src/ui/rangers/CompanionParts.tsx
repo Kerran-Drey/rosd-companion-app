@@ -58,9 +58,9 @@ function RemoveButton({ name, onClick }: { name: string; onClick: () => void }) 
   )
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, wide, children }: { title: string; wide?: boolean; children: ReactNode }) {
   return (
-    <section className="cs-sec companion-section">
+    <section className={wide ? 'cs-sec cs-wide companion-section' : 'cs-sec companion-section'}>
       <h4 className="cs-band">{title}</h4>
       {children}
     </section>
@@ -115,6 +115,7 @@ export function CompanionAbilities({
   onUsed,
   onAdd,
   onRemoveAdded,
+  wide,
 }: {
   abilities: CompanionAbility[]
   notes: string[]
@@ -123,12 +124,14 @@ export function CompanionAbilities({
   onUsed: (used: string[]) => void
   onAdd: (id: string) => void
   onRemoveAdded: (index: number) => void
+  /** Take the traits section's place when there is none. */
+  wide?: boolean
 }) {
   const usedSet = new Set(used)
   const entries = [...lib.tables.abilities.all].sort(byName).map((a) => toEntry(a, abilityTags))
   const addedIndex = new Map(abilities.filter((a) => a.from === 'added').map((a, i) => [a.key, i]))
   return (
-    <Section title="Heroic abilities and spells">
+    <Section title="Heroic abilities and spells" wide={wide}>
       {notes.length > 0 && <p className="muted cs-pad">{notes.join(', ')}</p>}
       <ul className="entries cs-rows">
         {abilities.map((a) => {
