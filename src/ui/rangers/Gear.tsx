@@ -89,7 +89,12 @@ export function GearEditor({ record, sheet, lib, setRecord, atTable }: EditorPro
             </li>
           )
         })}
-        {b.items.length === 0 && <li className="muted">No gear yet.</li>}
+        {Array.from({ length: Math.max(0, s.open - b.items.length) }, (_, k) => (
+          <li key={`empty-${k}`} className="slot-empty">
+            <span className="muted">Empty</span>
+          </li>
+        ))}
+        {b.items.length === 0 && s.open === 0 && <li className="muted">No gear yet.</li>}
       </ol>
       {atTable && play.usesSpent.some((x) => x > 0) && (
         <button type="button" onClick={() => setRecord((r) => ({ ...r, play: { ...r.play, usesSpent: [] } }))}>
