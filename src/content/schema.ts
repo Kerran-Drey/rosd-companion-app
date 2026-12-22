@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { rulesTablesSchema } from '../engine/rules.ts'
+import { rulesPatchSchema, rulesTablesSchema } from '../engine/rules.ts'
 import { SKILL_KEYS } from '../engine/types.ts'
 
 /**
@@ -89,6 +89,8 @@ export const classSchema = z.object({
   ...baseEntry,
   abbreviation: z.string().optional(),
   buildPoints: z.number(),
+  /** Base recruitment points, when the class starts with another number than a ranger. */
+  recruitmentPoints: z.number().optional(),
   stats: z.object({
     move: z.number(),
     fight: z.number(),
@@ -178,6 +180,8 @@ export const contentPackSchema = z.object({
   enemies: z.array(enemySchema).default([]),
   quickRules: z.array(quickRuleSchema).default([]),
   rules: rulesTablesSchema.optional(),
+  /** Numbers a supplement adds to the main rulebook's tables. */
+  rulesPatch: rulesPatchSchema.optional(),
 })
 
 export type Item = z.infer<typeof itemSchema>

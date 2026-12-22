@@ -1,3 +1,4 @@
+import { HOMEBREW_EDIT_PACK_ID } from './library.ts'
 import { hashName } from './names.ts'
 import { contentPackSchema, type ContentPack, type TableName } from './schema.ts'
 
@@ -7,7 +8,7 @@ import { contentPackSchema, type ContentPack, type TableName } from './schema.ts
  * use it intact, and the pack can be exported and shared with a group.
  */
 
-export const HOMEBREW_EDIT_PACK_ID = 'personal:homebrew'
+export { HOMEBREW_EDIT_PACK_ID }
 
 export const ID_PREFIX: Record<TableName, string> = {
   items: 'item',

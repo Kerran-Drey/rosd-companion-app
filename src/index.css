@@ -44,6 +44,12 @@ label { display: grid; gap: 4px; }
 .file:focus-within span { outline: 2px solid var(--accent); }
 .report, .packs li, details { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 8px 0; }
 .counts { display: flex; flex-wrap: wrap; gap: 8px 16px; list-style: none; padding: 0; margin: 0 0 8px; }
+progress { width: 100%; accent-color: var(--accent); }
+h4 { margin: 8px 0 0; }
+.review { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.review li { border-top: 1px solid var(--line); padding-top: 8px; }
+.review-fix { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; margin-top: 4px; }
+.review-fix input[type='number'] { width: 90px; }
 .packs { list-style: none; padding: 0; }
 .packs li { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
 .actions { display: flex; gap: 8px; }

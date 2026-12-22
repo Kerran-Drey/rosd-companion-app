@@ -51,12 +51,16 @@ export function computeSlots(input: SlotInput, rules: RulesTables): SlotResult {
   for (const trait of input.traits) add(`trait:${trait.id}`, trait.slotModifier)
 
   const knifeMaster = traitActive('throwingKnifeMaster')
-  const loose = input.items.filter((i) => hasHook(i, 'throwingKnife')).length
+  // A knife that is always free has its own slot modifier.
+  const takesSlot = (i: Item) => i.slotModifier <= 0
+  const loose = input.items.filter((i) => hasHook(i, 'throwingKnife') && takesSlot(i)).length
   if (loose > 0) {
     const free = cfg.firstThrowingKnifeFree ? 1 : 0
     const remaining = Math.max(0, loose - free)
     const needed = knifeMaster ? Math.ceil(remaining / cfg.throwingKnivesPerSlotForMaster) : remaining
     add('throwingKnives', loose - needed)
+  } else if (cfg.firstDaggerFree && input.items.some((i) => hasHook(i, 'dagger') && takesSlot(i))) {
+    add('firstDagger', 1)
   }
 
   if (traitActive('spellbookCaster') && input.items.some((i) => hasHook(i, 'spellbook'))) {

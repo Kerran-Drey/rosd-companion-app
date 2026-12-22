@@ -111,6 +111,8 @@ export const rulesTablesSchema = z.object({
     maxSlots: z.number().int(),
     /** The first loose throwing knife does not take a slot. */
     firstThrowingKnifeFree: z.boolean(),
+    /** The free first throwing knife can be a dagger instead. */
+    firstDaggerFree: z.boolean().optional(),
     /** Knives a throwing knife master fits in one slot. */
     throwingKnivesPerSlotForMaster: z.number().int().positive(),
     /** Scrolls a scrollmaster fits in one slot. */
@@ -143,6 +145,16 @@ export const rulesTablesSchema = z.object({
   }),
 })
 
+/** The part of the rules tables that a supplement can add or replace. */
+export const rulesPatchSchema = z.object({
+  creation: rulesTablesSchema.shape.creation.partial().optional(),
+  itemSlots: rulesTablesSchema.shape.itemSlots.partial().optional(),
+  twoWeaponFighterDamage: z.number().optional(),
+  traitSkillBonuses: rulesTablesSchema.shape.traitSkillBonuses.optional(),
+  conditions: rulesTablesSchema.shape.conditions.partial().optional(),
+})
+export type RulesPatch = z.infer<typeof rulesPatchSchema>
+
 export type RulesTables = z.infer<typeof rulesTablesSchema>
 export type CompanionProgressionRow = z.infer<typeof companionProgressionRowSchema>
 export type XpBand = z.infer<typeof xpBandSchema>
@@ -165,5 +177,16 @@ function checkBands(bands: XpBand[]): void {
       throw new Error(`XP bands must be contiguous from level 1; problem at level ${band.fromLevel}`)
     }
     next = band.toLevel + 1
+  }
+}
+
+export function applyRulesPatch(rules: RulesTables, patch: RulesPatch): RulesTables {
+  return {
+    ...rules,
+    creation: { ...rules.creation, ...patch.creation },
+    itemSlots: { ...rules.itemSlots, ...patch.itemSlots },
+    twoWeaponFighterDamage: patch.twoWeaponFighterDamage ?? rules.twoWeaponFighterDamage,
+    traitSkillBonuses: { ...rules.traitSkillBonuses, ...patch.traitSkillBonuses },
+    conditions: { ...rules.conditions, ...patch.conditions },
   }
 }

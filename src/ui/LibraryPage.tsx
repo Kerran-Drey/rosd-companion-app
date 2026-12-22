@@ -2,20 +2,11 @@ import { useState } from 'react'
 import { importDatabaseCsv, type ImportReport } from '../content/database-import.ts'
 import { importGmCsv } from '../content/gm-import.ts'
 import { packToJson, parsePackJson } from '../content/pack-file.ts'
-import { TABLES, type ContentPack, type TableName } from '../content/schema.ts'
+import { TABLES, type ContentPack } from '../content/schema.ts'
 import { HomebrewEditor } from './homebrew/HomebrewEditor.tsx'
+import { TABLE_LABELS } from './labels.ts'
+import { PdfImport } from './PdfImport.tsx'
 import type { LibraryState } from './useLibrary.ts'
-
-const TABLE_LABELS: Record<TableName, string> = {
-  items: 'Items',
-  abilities: 'Heroic abilities and spells',
-  traits: 'Traits',
-  limitations: 'Limitations',
-  classes: 'Classes',
-  injuries: 'Injuries',
-  companions: 'Companions',
-  enemies: 'Enemies',
-}
 
 function download(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
@@ -107,9 +98,12 @@ export function LibraryPage({ state }: { state: LibraryState }) {
       {viewNav}
       <h2>Content library</h2>
       <p className="lede">
-        The app ships no book content. Add your own: export the Database tab of your sheet as CSV, or load a content
-        pack or rules tables file. Everything stays on this device.
+        The app ships no book content. Add your own: import your rulebook PDFs, export the Database tab of your sheet as
+        CSV, or load a content pack or rules tables file. Everything stays on this device. Where a rulebook and a sheet
+        differ, the rulebook wins.
       </p>
+
+      <PdfImport state={state} />
 
       <div className="importers">
         <label className="file">
