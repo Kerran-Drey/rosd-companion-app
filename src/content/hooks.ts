@@ -26,6 +26,7 @@ export const HOOKS = {
   innateSpell: { table: 'trait', hash: 'a80519b7ce031949' },
   rareHeroicAbility: { table: 'trait', hash: '5e10e046dbcbbb5d' },
   rareSpell: { table: 'trait', hash: 'ddbc331504c6021d' },
+  rareWeapon: { table: 'trait', hash: 'dc59329a013abee7' },
   heavyArmour: { table: 'item', hash: '7bd98263e0225cf5' },
   lightArmour: { table: 'item', hash: '447e254e2aa7f03c' },
   shield: { table: 'item', hash: '072a626ed2d6cc7d' },

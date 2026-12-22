@@ -8,7 +8,7 @@ import { ConfirmButton, Picker, Stepper, Toggle, Warnings } from '../components.
 import { fmt } from '../util.ts'
 import { Portrait } from '../Portrait.tsx'
 import { CompanionAbilities, CompanionGearList, CompanionTraits } from './CompanionParts.tsx'
-import { byName, toEntry, type EditorProps } from './shared.ts'
+import { byName, generalTraitRules, toEntry, type EditorProps } from './shared.ts'
 
 /** A progression reward in the app's own words, built from the rules table's numbers. */
 function rewardLabel(row: CompanionProgressionRow): string {
@@ -40,6 +40,8 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
     .map((c) => toEntry(c, (x) => (x.recruitmentCost === null ? [] : [`${fmt(x.recruitmentCost)} RP`])))
   const injuries = [...lib.tables.injuries.all].sort(byName)
   const heroic = lib.tables.abilities.all.filter((a) => !a.isSpell).sort(byName)
+  // Without trait rules loaded (such as the core book alone) companions show no traits section.
+  const showTraits = generalTraitRules(lib).traits
   const hasTable = (rules.companionProgression?.length ?? 0) > 0
 
   return (
@@ -150,13 +152,16 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
               </div>
             )}
             <div className="cs-grid">
-              <CompanionTraits
-                traits={cs.traits}
-                list={cs.traitList}
-                lib={lib}
-                onChange={(traits) => setCompanion(n, (x) => ({ ...x, traits }))}
-              />
+              {showTraits && (
+                <CompanionTraits
+                  traits={cs.traits}
+                  list={cs.traitList}
+                  lib={lib}
+                  onChange={(traits) => setCompanion(n, (x) => ({ ...x, traits }))}
+                />
+              )}
               <CompanionAbilities
+                wide={!showTraits}
                 abilities={cs.abilities}
                 notes={cs.spellNotes}
                 used={c.usedAbilities}

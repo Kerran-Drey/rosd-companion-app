@@ -4,7 +4,7 @@ import { Entry, Picker, Stepper, Toggle, Warnings } from '../components.tsx'
 import { fmt } from '../util.ts'
 import { Portrait } from '../Portrait.tsx'
 import { GearEditor } from './Gear.tsx'
-import { abilityTags, byName, toEntry, type EditorProps } from './shared.ts'
+import { abilityTags, byName, generalTraitRules, toEntry, type EditorProps } from './shared.ts'
 
 /** The ranger at the table: stats, health, conditions, skills, gear and notes. */
 export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: EditorProps) {
@@ -24,6 +24,9 @@ export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: Ed
   const statValue = (k: StatKey) =>
     k === 'fight' ? formatWithDamage(stats.fight, damage.fight) : k === 'shoot' ? formatWithDamage(stats.shoot, damage.shoot) : fmt(stats[k])
 
+  // Without trait or limitation rules loaded (such as the core book alone) the section has nothing to show.
+  const rulesFor = generalTraitRules(lib)
+  const showTraits = rulesFor.traits || rulesFor.limitations || sheet.traits.length + sheet.limitations.length > 0
   const xp = sheet.xp
   const pct = xp.toNextLevel === undefined ? 100 : Math.round((xp.overflow / (xp.overflow + xp.toNextLevel)) * 100)
   const setCond = (patch: Partial<typeof cond>) => setBuild((b) => ({ ...b, conditions: { ...b.conditions, ...patch } }))
@@ -98,7 +101,7 @@ export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: Ed
       </div>
 
       <div className="cs-grid">
-        <section className="cs-sec">
+        <section className={showTraits ? 'cs-sec' : 'cs-sec cs-wide'}>
           <h3 className="cs-band">Heroic Abilities and Spells</h3>
           <ul className="entries cs-rows">
             {abilityRows.map(({ key, name, description, tags }) => (
@@ -113,21 +116,23 @@ export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: Ed
           )}
         </section>
 
-        <section className="cs-sec">
-          <h3 className="cs-band">Traits and Limitations</h3>
-          <ul className="entries cs-rows">
-            {sheet.traits.map((t) => (
-              <Entry key={t.id} name={t.name} description={t.description} />
-            ))}
-            {sheet.limitations.map((l) => (
-              <Entry key={l.id} name={l.name} description={l.description} tags={[l.severity === 'class' ? 'class' : l.severity]} />
-            ))}
-            {sheet.boughtOffLimitations.map((l) => (
-              <Entry key={`off-${l.id}`} name={l.name} description={l.description} tags={['bought off']} />
-            ))}
-            {sheet.traits.length + sheet.limitations.length === 0 && <li className="muted">None.</li>}
-          </ul>
-        </section>
+        {showTraits && (
+          <section className="cs-sec">
+            <h3 className="cs-band">Traits and Limitations</h3>
+            <ul className="entries cs-rows">
+              {sheet.traits.map((t) => (
+                <Entry key={t.id} name={t.name} description={t.description} />
+              ))}
+              {sheet.limitations.map((l) => (
+                <Entry key={l.id} name={l.name} description={l.description} tags={[l.severity === 'class' ? 'class' : l.severity]} />
+              ))}
+              {sheet.boughtOffLimitations.map((l) => (
+                <Entry key={`off-${l.id}`} name={l.name} description={l.description} tags={['bought off']} />
+              ))}
+              {sheet.traits.length + sheet.limitations.length === 0 && <li className="muted">None.</li>}
+            </ul>
+          </section>
+        )}
 
         <section className="cs-sec">
           <h3 className="cs-band">Status</h3>

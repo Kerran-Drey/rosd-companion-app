@@ -397,3 +397,4 @@ form h4 { margin: 12px 0 0; }
 .cs-head label { display: inline; color: inherit; }
 .companion .cs-grid .cs-sec { min-height: 0; }
 .progression .cs-band span { font-weight: 400; }
+@media (min-width: 640px) { .cs-sec.cs-wide { grid-column: span 2; } }

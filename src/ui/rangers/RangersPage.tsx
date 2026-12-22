@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { computeCompanion } from '../../engine/companion.ts'
 import { computeRanger, type RangerBuild } from '../../engine/ranger.ts'
+import { syncRareTraits } from '../../engine/rare.ts'
 import { newRanger, parseRangerJson, rangerToJson, type RangerRecord } from '../../storage/rangers.ts'
 import { ConfirmButton } from '../components.tsx'
 import { download } from '../util.ts'
@@ -184,8 +185,17 @@ function RangerEditor({
   const lib = library.library
   const rules = lib.rules!
   const { update } = rangers
-  const setRecord = useCallback((f: (r: RangerRecord) => RangerRecord) => update(f(record)), [update, record])
-  const setBuild = useCallback((f: (b: RangerBuild) => RangerBuild) => update({ ...record, build: f(record.build) }), [update, record])
+  const setRecord = useCallback(
+    (f: (r: RangerRecord) => RangerRecord) => {
+      const next = f(record)
+      update(next.build === record.build ? next : { ...next, build: syncRareTraits(record.build, next.build, lib) })
+    },
+    [update, record, lib],
+  )
+  const setBuild = useCallback(
+    (f: (b: RangerBuild) => RangerBuild) => update({ ...record, build: syncRareTraits(record.build, f(record.build), lib) }),
+    [update, record, lib],
+  )
   const sheet = computeRanger(record.build, { players: record.players, campaignXp: record.campaignXp }, lib, rules)
   const props: EditorProps = { record, sheet, lib, rules, setRecord, setBuild }
 

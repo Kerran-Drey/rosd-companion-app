@@ -58,3 +58,15 @@ export const toEntry = <T extends { id: string; name: string; description?: stri
 export function toggle(list: string[], id: string): string[] {
   return list.includes(id) ? list.filter((x) => x !== id) : [...list, id]
 }
+
+/**
+ * Whether trait and limitation rules for any ranger are loaded. Class
+ * features (such as the built-in homebrew class's) don't count, so with the
+ * core book alone both are false.
+ */
+export function generalTraitRules(lib: Library): { traits: boolean; limitations: boolean } {
+  return {
+    traits: lib.tables.traits.all.some((t) => !lib.classOnlyTraits.has(t.id)),
+    limitations: lib.tables.limitations.all.some((l) => l.severity !== 'class'),
+  }
+}
