@@ -398,3 +398,9 @@ form h4 { margin: 12px 0 0; }
 .companion .cs-grid .cs-sec { min-height: 0; }
 .progression .cs-band span { font-weight: 400; }
 @media (min-width: 640px) { .cs-sec.cs-wide { grid-column: span 2; } }
+.portrait-field { display: flex; gap: 12px; align-items: center; }
+.enemy-name { display: inline-flex; align-items: center; gap: 10px; }
+.enemy-portraits { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.enemy-portraits li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.cs-head .portrait-edit { flex-direction: column; gap: 2px; flex: none; }
+.portrait-field .portrait-edit { flex-direction: column; gap: 2px; flex: none; }

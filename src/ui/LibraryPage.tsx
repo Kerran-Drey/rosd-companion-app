@@ -3,6 +3,8 @@ import { importDatabaseCsv, type ImportReport } from '../content/database-import
 import { importGmCsv } from '../content/gm-import.ts'
 import { packToJson, parsePackJson } from '../content/pack-file.ts'
 import { TABLES, type ContentPack } from '../content/schema.ts'
+import type { EnemyPortraits } from '../storage/table.ts'
+import { EnemyPortraitsView } from './EnemyPortraitsView.tsx'
 import { HomebrewEditor } from './homebrew/HomebrewEditor.tsx'
 import { TABLE_LABELS } from './labels.ts'
 import { PdfImport } from './PdfImport.tsx'
@@ -24,11 +26,19 @@ function counts(pack: ContentPack): string {
   return parts.join(', ') || 'empty'
 }
 
-export function LibraryPage({ state }: { state: LibraryState }) {
+export function LibraryPage({
+  state,
+  enemyPortraits,
+  setEnemyPortraits,
+}: {
+  state: LibraryState
+  enemyPortraits: EnemyPortraits
+  setEnemyPortraits: (f: (p: EnemyPortraits) => EnemyPortraits) => void
+}) {
   const [report, setReport] = useState<ImportReport>()
   const [message, setMessage] = useState<string>()
   const [busy, setBusy] = useState(false)
-  const [view, setView] = useState<'library' | 'homebrew'>('library')
+  const [view, setView] = useState<'library' | 'homebrew' | 'portraits'>('library')
 
   async function onCsv(file: File) {
     setBusy(true)
@@ -84,8 +94,18 @@ export function LibraryPage({ state }: { state: LibraryState }) {
       <button type="button" aria-pressed={view === 'homebrew'} onClick={() => setView('homebrew')}>
         Homebrew
       </button>
+      <button type="button" aria-pressed={view === 'portraits'} onClick={() => setView('portraits')}>
+        Enemy portraits
+      </button>
     </nav>
   )
+  if (view === 'portraits')
+    return (
+      <section>
+        {viewNav}
+        <EnemyPortraitsView state={state} portraits={enemyPortraits} setPortraits={setEnemyPortraits} />
+      </section>
+    )
   if (view === 'homebrew')
     return (
       <section>

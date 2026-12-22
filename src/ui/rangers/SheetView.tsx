@@ -34,7 +34,7 @@ export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: Ed
   return (
     <div className="char-sheet">
       <div className="cs-head">
-        <Portrait src={record.portrait} name={record.build.name} onChange={(portrait) => setRecord((r) => ({ ...r, portrait }))} />
+        {record.portrait && <Portrait src={record.portrait} name={record.build.name} size={112} />}
         <dl className="cs-id">
           <dt>Ranger</dt>
           <dd className="cs-name">{record.build.name || 'Unnamed'}</dd>

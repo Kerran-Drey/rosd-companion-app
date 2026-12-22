@@ -4,7 +4,7 @@ import { CampaignPage } from './ui/CampaignPage.tsx'
 import { LibraryPage } from './ui/LibraryPage.tsx'
 import { RangersPage } from './ui/rangers/RangersPage.tsx'
 import { ScenarioPage } from './ui/ScenarioPage.tsx'
-import { emptyCampaign, emptyQuickNotes, emptyScenario } from './storage/table.ts'
+import { emptyCampaign, emptyEnemyPortraits, emptyQuickNotes, emptyScenario } from './storage/table.ts'
 import { RulesPage } from './ui/RulesPage.tsx'
 import { useLibrary } from './ui/useLibrary.ts'
 import { useRangers } from './ui/useRangers.ts'
@@ -25,6 +25,7 @@ export default function App() {
   const [campaign, setCampaign] = useStoredState('campaign', emptyCampaign)
   const [savedScenario, setScenario] = useStoredState('currentScenario', emptyScenario)
   const [notes, setNotes] = useStoredState('quickNotes', emptyQuickNotes)
+  const [enemyPortraits, setEnemyPortraits] = useStoredState('enemyPortraits', emptyEnemyPortraits)
   // Rangers made before a book was imported can point at sheet entries that the book replaced.
   const aliases = state.library.aliases
   const rangers = useMemo(() => ({ ...saved, rangers: followAliases(saved.rangers, aliases) }), [saved, aliases])
@@ -50,13 +51,20 @@ export default function App() {
         {state.loading ? (
           <p>Loading…</p>
         ) : tab === 'library' ? (
-          <LibraryPage state={state} />
+          <LibraryPage state={state} enemyPortraits={enemyPortraits} setEnemyPortraits={setEnemyPortraits} />
         ) : tab === 'campaign' ? (
           <CampaignPage state={state} campaign={campaign} setCampaign={setCampaign} />
         ) : tab === 'rules' ? (
           <RulesPage state={state} notes={notes} setNotes={setNotes} />
         ) : tab === 'scenario' ? (
-          <ScenarioPage state={state} scenario={scenario} setScenario={setScenario} setCampaign={setCampaign} rangers={rangers} />
+          <ScenarioPage
+            state={state}
+            scenario={scenario}
+            setScenario={setScenario}
+            setCampaign={setCampaign}
+            rangers={rangers}
+            enemyPortraits={enemyPortraits}
+          />
         ) : (
           <RangersPage library={state} rangers={rangers} />
         )}

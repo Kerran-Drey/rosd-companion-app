@@ -6,7 +6,9 @@ import {
   campaignStateSchema,
   currentScenarioSchema,
   quickNotesSchema,
+  enemyPortraitsSchema,
   type CampaignState,
+  type EnemyPortraits,
   type CurrentScenario,
   type QuickNotes,
 } from './table.ts'
@@ -84,9 +86,14 @@ export async function deleteRanger(id: string, database: CompanionDb = db): Prom
   await database.rangers.delete(id)
 }
 
-const STATE_SCHEMAS = { campaign: campaignStateSchema, currentScenario: currentScenarioSchema, quickNotes: quickNotesSchema }
+const STATE_SCHEMAS = {
+  campaign: campaignStateSchema,
+  currentScenario: currentScenarioSchema,
+  quickNotes: quickNotesSchema,
+  enemyPortraits: enemyPortraitsSchema,
+}
 type StateKey = keyof typeof STATE_SCHEMAS
-export type StateValue = { campaign: CampaignState; currentScenario: CurrentScenario; quickNotes: QuickNotes }
+export type StateValue = { campaign: CampaignState; currentScenario: CurrentScenario; quickNotes: QuickNotes; enemyPortraits: EnemyPortraits }
 
 /** Read a stored state record, or undefined when missing or unreadable. */
 export async function loadState<K extends StateKey>(key: K, database: CompanionDb = db): Promise<StateValue[K] | undefined> {

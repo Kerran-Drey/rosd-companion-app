@@ -79,6 +79,12 @@ tab lists every companion across all rangers. Each companion card has traits
 abilities and spells with tick boxes (from the listing, progression, or added
 by the player), and gear with use counters for limited items.
 
+Portraits: a ranger's portrait is picked in Build › Background and shows on
+the sheet only when there is one. Companions get theirs on their card. Enemy
+types can be given a picture under Content › Enemy portraits (kept on the
+device, keyed by the enemy's name hash); the Scenario tab shows it next to
+the enemy when it has one.
+
 The **Scenario** tab holds the scenario being played: the enemies on the
 table with their stat lines and defeat counters, other XP, and notes. One
 button adds the total to the next empty row of the campaign log (and,
