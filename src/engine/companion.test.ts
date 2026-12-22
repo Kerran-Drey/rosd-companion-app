@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hookedItem, testLibrary, testRules } from '../test/fixtures.ts'
+import { hookedItem, hookedTrait, testLibrary, testRules } from '../test/fixtures.ts'
 import type { CompanionSheet, CompanionState } from './companion.ts'
 import { companionBudget, computeCompanion } from './companion.ts'
 
@@ -11,6 +11,9 @@ const sheet = (cost: number | null): CompanionSheet => ({
   stats: {},
   skills: {},
   abilities: [],
+  spellNotes: [],
+  traits: [],
+  traitList: [],
   progression: { steps: [], next: undefined },
   gear: [],
   recruitmentCost: cost,
@@ -86,7 +89,7 @@ describe('companion progression and gear', () => {
     )
     expect(s.stats.shoot).toBe(1)
     expect(s.skills).toEqual({ climb: 2, readRunes: 8 })
-    expect(s.abilities.map((a) => a.name)).toEqual(['Swift Step'])
+    expect(s.abilities.map((a) => [a.name, a.from])).toEqual([['Swift Step', 'progression']])
     expect(s.warnings).toEqual([])
   })
 
@@ -94,5 +97,27 @@ describe('companion progression and gear', () => {
     const s = computeCompanion(state({}), lib, rules)
     expect(s.gear).toEqual([{ name: 'Lantern', itemId: 'item:lantern' }, { name: 'Brass Gizmo', itemId: undefined }, { name: 'Rope', itemId: 'item:rope' }])
     expect(computeCompanion(state({ gear: [{ name: 'Rope' }] }), lib, rules).gear).toEqual([{ name: 'Rope' }])
+  })
+
+  it('reads traits and listed spells, and derives hardship from a trait', () => {
+    const hard = hookedTrait('trait:hard', ['endureHardship'], { name: 'Tough Going' })
+    const lib2 = testLibrary({
+      companions: [{ ...companion, traitsAndSkills: 'Night Eyes, Climb +2, Tough Going', spells: 'Swift Step x2, choose one more' }],
+      traits: [hard],
+      abilities: [{ id: 'ability:x', name: 'Swift Step', nameHash: 'x', hooks: [], source, isSpell: true, classOnly: false, rare: false }],
+    })
+    const s = computeCompanion(state({ hunger: 1 }), lib2, rules)
+    expect(s.traits.map((t) => [t.name, t.trait?.id])).toEqual([['Night Eyes', undefined], ['Tough Going', 'trait:hard']])
+    expect(s.abilities.map((a) => a.key)).toEqual(['listed:ability:x#0', 'listed:ability:x#1'])
+    expect(s.spellNotes).toEqual(['choose one more'])
+    expect(s.stats.health).toBe(10 - rules.conditions.hungerHealthPerLevelHardy)
+    const plain = computeCompanion(state({ hunger: 1, traits: [] }), lib2, rules)
+    expect(plain.stats.health).toBe(10 - rules.conditions.hungerHealthPerLevel)
+  })
+
+  it('carries an old hardship flag over as the trait', () => {
+    const hard = hookedTrait('trait:hard', ['endureHardship'], { name: 'Tough Going' })
+    const lib2 = testLibrary({ companions: [companion], traits: [hard] })
+    expect(computeCompanion(state({ hardy: true }), lib2, rules).traits.map((t) => t.name)).toEqual(['Tough Going'])
   })
 })

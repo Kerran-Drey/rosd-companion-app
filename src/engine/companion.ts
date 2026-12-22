@@ -1,6 +1,6 @@
-import type { Library } from '../content/library.ts'
+import { hasHook, type Library } from '../content/library.ts'
 import { nameKey } from '../content/names.ts'
-import type { Ability, Companion } from '../content/schema.ts'
+import type { Ability, Companion, Trait } from '../content/schema.ts'
 import { POISON_NOTE } from './ranger.ts'
 import type { CompanionProgressionRow, RulesTables } from './rules.ts'
 import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, type SkillKey, type StatKey, type Stats, type Warning } from './types.ts'
@@ -23,7 +23,26 @@ export interface CompanionState {
   /** Reward choices by the table row's points: a stat, skill key or ability id. */
   progressionChoices?: Record<string, string>
   gear?: CompanionGear[]
+  /** The companion's traits. Missing until first edited: then they start from the companion's listing. */
+  traits?: CompanionGear[]
+  /** Heroic abilities and spells the player added (ability ids), such as spells chosen before a scenario. */
+  extraAbilities?: string[]
+  /** Older records: hardship flag from before traits were tracked. */
   hardy: boolean
+}
+
+/** One heroic ability or spell on a companion's card. */
+export interface CompanionAbility {
+  /** Stable key for tick boxes. */
+  key: string
+  name: string
+  ability?: Ability
+  from: 'listed' | 'progression' | 'added'
+}
+
+export interface CompanionTrait {
+  name: string
+  trait?: Trait
 }
 
 export interface CompanionGear {
@@ -47,8 +66,13 @@ export interface CompanionSheet {
   stats: Partial<Record<keyof Stats, number | null>>
   /** Skills from the companion's listing, with progression gains. */
   skills: Partial<Record<SkillKey, number>>
-  /** Heroic abilities chosen through progression. */
-  abilities: Ability[]
+  /** Heroic abilities and spells: listed, chosen through progression, or added. */
+  abilities: CompanionAbility[]
+  /** Parts of the spells listing that name no ability, such as how many spells to choose. */
+  spellNotes: string[]
+  traits: CompanionTrait[]
+  /** Starting traits as stored (with library ids), for editing. */
+  traitList: CompanionGear[]
   progression: { steps: ProgressionStep[]; next: number | undefined }
   gear: CompanionGear[]
   recruitmentCost: number | null
@@ -81,9 +105,42 @@ export function startingGear(companion: Companion | undefined, lib: Library): Co
 }
 
 function findItem(name: string, lib: Library): string | undefined {
-  const key = nameKey(name)
   const items = lib.tables.items.all
-  return (items.find((i) => nameKey(i.name) === key) ?? items.find((i) => nameKey(i.name) === key.replace(/s$/, '')))?.id
+  return findByName(name, items) ?? findByName(nameKey(name).replace(/s$/, ''), items)
+}
+
+/** Traits in a companion's listing: the parts that are not skill bonuses, matched to the library. */
+export function startingTraits(companion: Companion | undefined, lib: Library): CompanionGear[] {
+  if (!companion?.traitsAndSkills) return []
+  return companion.traitsAndSkills
+    .split(/[,;\n]/)
+    .map((s) => s.trim())
+    .filter((s) => s && !/[+-]\s*\d+\s*$/.test(s))
+    .map((name) => ({ name, itemId: findByName(name, lib.tables.traits.all) }))
+}
+
+/** Abilities named in a companion's spells listing, such as "Heal (Sp) x2". */
+function listedAbilities(companion: Companion, lib: Library): { abilities: CompanionAbility[]; notes: string[] } {
+  const abilities: CompanionAbility[] = []
+  const notes: string[] = []
+  for (const part of (companion.spells ?? '').split(/[,;\n]/).map((s) => s.trim()).filter(Boolean)) {
+    const m = /^(.*?)\s*[x×]\s*(\d+)$/i.exec(part)
+    const name = m ? m[1] : part
+    const count = m ? Number(m[2]) : 1
+    const id = findByName(name, lib.tables.abilities.all)
+    const ability = id ? lib.tables.abilities.byId.get(id) : undefined
+    if (!ability) {
+      notes.push(part)
+      continue
+    }
+    for (let n = 0; n < count; n++) abilities.push({ key: `listed:${ability.id}#${n}`, name: ability.name, ability, from: 'listed' })
+  }
+  return { abilities, notes }
+}
+
+function findByName(name: string, entries: { id: string; name: string }[]): string | undefined {
+  const key = nameKey(name)
+  return entries.find((e) => nameKey(e.name) === key)?.id
 }
 
 /** What a progression row's reward needs the player to pick, if anything. */
@@ -100,6 +157,9 @@ export function computeCompanion(state: CompanionState, lib: Library, rules: Rul
   const warnings: Warning[] = []
   const companion = lib.tables.companions.byId.get(state.companionId)
   const gear = state.gear ?? startingGear(companion, lib)
+  const traitList = state.traits ?? withHardship(startingTraits(companion, lib), state.hardy, lib)
+  const traits: CompanionTrait[] = traitList.map((t) => ({ name: t.name, trait: t.itemId ? lib.tables.traits.byId.get(t.itemId) : undefined }))
+  const hardy = traits.some((t) => hasHook(t.trait, 'endureHardship'))
   if (!companion) {
     warnings.push({ code: 'content.missing', message: `Unknown companion "${state.companionId}".` })
     return {
@@ -108,6 +168,9 @@ export function computeCompanion(state: CompanionState, lib: Library, rules: Rul
       stats: {},
       skills: {},
       abilities: [],
+      spellNotes: [],
+      traits,
+      traitList,
       progression: { steps: [], next: undefined },
       gear,
       recruitmentCost: null,
@@ -123,7 +186,8 @@ export function computeCompanion(state: CompanionState, lib: Library, rules: Rul
 
   // --- Progression ---------------------------------------------------------
   const skills = parseCompanionSkills(companion.traitsAndSkills)
-  const abilities: Ability[] = []
+  const listed = listedAbilities(companion, lib)
+  const abilities: CompanionAbility[] = [...listed.abilities]
   const points = state.progressionPoints ?? 0
   const choices = state.progressionChoices ?? {}
   const rows = [...(rules.companionProgression ?? [])].sort((a, b) => a.points - b.points)
@@ -143,7 +207,7 @@ export function computeCompanion(state: CompanionState, lib: Library, rules: Rul
         } else pending = true
       } else if (row.reward === 'heroicAbility') {
         const ability = choice ? lib.tables.abilities.byId.get(choice) : undefined
-        if (ability) abilities.push(ability)
+        if (ability) abilities.push({ key: `progression:${row.points}`, name: ability.name, ability, from: 'progression' })
         else if (choice) warnings.push({ code: 'content.missing', message: `Unknown ability "${choice}".` })
         else pending = true
       } else if (STAT_SET.has(row.reward)) {
@@ -156,6 +220,10 @@ export function computeCompanion(state: CompanionState, lib: Library, rules: Rul
     warnings.push({ code: 'companion.progressionChoice', message: `Choose the reward for ${s.row.points} progression points.` })
   }
   const next = rows.find((r) => r.points > points)?.points
+  ;(state.extraAbilities ?? []).forEach((id, n) => {
+    const ability = lib.tables.abilities.byId.get(id)
+    abilities.push({ key: `added:${id}#${n}`, name: ability?.name ?? 'Unknown ability', ability, from: 'added' })
+  })
   for (const id of state.injuries) {
     const injury = lib.tables.injuries.byId.get(id)
     for (const hook of injury?.hooks ?? []) {
@@ -173,7 +241,7 @@ export function computeCompanion(state: CompanionState, lib: Library, rules: Rul
     for (const [k, v] of Object.entries(rules.conditions.badlyWounded)) add(k as keyof Stats, v ?? 0)
   }
   if (state.hunger > 0) {
-    const per = state.hardy ? rules.conditions.hungerHealthPerLevelHardy : rules.conditions.hungerHealthPerLevel
+    const per = hardy ? rules.conditions.hungerHealthPerLevelHardy : rules.conditions.hungerHealthPerLevel
     add('health', -state.hunger * per)
   }
   return {
@@ -182,6 +250,9 @@ export function computeCompanion(state: CompanionState, lib: Library, rules: Rul
     stats,
     skills,
     abilities,
+    spellNotes: listed.notes,
+    traits,
+    traitList,
     progression: { steps, next },
     gear,
     recruitmentCost: companion.recruitmentCost,
@@ -215,4 +286,12 @@ export function companionBudget(
     })
   }
   return { spent, remaining, count: companions.length, warnings }
+}
+
+/** Older records kept hardship as a flag: carry it over as the matching trait. */
+function withHardship(traits: CompanionGear[], hardy: boolean, lib: Library): CompanionGear[] {
+  if (!hardy) return traits
+  const t = lib.tables.traits.all.find((x) => hasHook(x, 'endureHardship'))
+  if (!t || traits.some((x) => x.itemId === t.id)) return traits
+  return [...traits, { name: t.name, itemId: t.id }]
 }

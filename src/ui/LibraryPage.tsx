@@ -57,8 +57,11 @@ export function LibraryPage({ state }: { state: LibraryState }) {
       if (report.issues.some((i) => i.table === 'sheet')) {
         setMessage('Nothing was saved.')
       } else {
-        await state.save(pack)
-        setMessage(`Imported ${file.name}.`)
+        // A re-import replaces the pack with the same id: keep the rules tables it held.
+        const previous = state.stored.find((x) => x.id === pack.id)?.pack
+        const kept = !pack.rules && previous?.rules
+        await state.save(kept ? { ...pack, rules: previous.rules } : pack)
+        setMessage(`Imported ${file.name}.${kept ? ' Your rules tables were kept.' : ''}`)
       }
     } catch (e) {
       setMessage(`Could not read ${file.name}: ${e instanceof Error ? e.message : String(e)}`)

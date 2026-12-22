@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { companionBudget, computeCompanion, needsChoice, type CompanionGear } from '../../engine/companion.ts'
+import { companionBudget, computeCompanion, needsChoice } from '../../engine/companion.ts'
 import { POISON_NOTE } from '../../engine/ranger.ts'
 import type { CompanionProgressionRow } from '../../engine/rules.ts'
 import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, STAT_LABELS } from '../../engine/types.ts'
@@ -7,7 +7,8 @@ import { newCompanion, type CompanionRecord } from '../../storage/rangers.ts'
 import { ConfirmButton, Picker, Stepper, Toggle, Warnings } from '../components.tsx'
 import { fmt } from '../util.ts'
 import { Portrait } from '../Portrait.tsx'
-import { byName, itemTags, toEntry, type EditorProps } from './shared.ts'
+import { CompanionAbilities, CompanionGearList, CompanionTraits } from './CompanionParts.tsx'
+import { byName, toEntry, type EditorProps } from './shared.ts'
 
 /** A progression reward in the app's own words, built from the rules table's numbers. */
 function rewardLabel(row: CompanionProgressionRow): string {
@@ -36,7 +37,6 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
     .map((c) => toEntry(c, (x) => (x.recruitmentCost === null ? [] : [`${fmt(x.recruitmentCost)} RP`])))
   const injuries = [...lib.tables.injuries.all].sort(byName)
   const heroic = lib.tables.abilities.all.filter((a) => !a.isSpell).sort(byName)
-  const itemEntries = [...lib.tables.items.all].sort((x, y) => x.kind.localeCompare(y.kind) || byName(x, y)).map((i) => toEntry(i, itemTags))
   const hasTable = (rules.companionProgression?.length ?? 0) > 0
 
   return (
@@ -54,6 +54,10 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
       {sheets.map((cs, n) => {
         const c = record.companions[n]
         const health = typeof cs.stats.health === 'number' ? cs.stats.health : undefined
+        const listedSkills = (cs.companion?.traitsAndSkills ?? '')
+          .split(/[,;\n]/)
+          .map((x) => x.trim())
+          .filter((x) => /[+-]\s*\d+\s*$/.test(x))
         const skillGains = cs.progression.steps
           .filter((x) => x.reached && x.row.reward === 'skill' && x.choice)
           .map((x) => x.choice as (typeof SKILL_KEYS)[number])
@@ -105,32 +109,31 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
                 )
               })}
             </div>
-            {cs.companion?.traitsAndSkills && <p className="muted">{cs.companion.traitsAndSkills}</p>}
+            {listedSkills.length > 0 && (
+              <p className="muted">
+                <strong>Skills:</strong> {listedSkills.join(', ')}
+              </p>
+            )}
             {skillGains.length > 0 && (
               <p className="muted">
                 <strong>Skills now:</strong> {skillGains.join(', ')}
               </p>
             )}
-            {cs.companion?.spells && (
-              <p className="muted">
-                <strong>Spells:</strong> {cs.companion.spells}
-              </p>
-            )}
-            {cs.abilities.length > 0 && (
-              <ul className="entries">
-                {cs.abilities.map((a) => (
-                  <li key={a.id} className="entry">
-                    <strong>{a.name}</strong>
-                    {a.description && <div className="muted">{a.description}</div>}
-                  </li>
-                ))}
-              </ul>
-            )}
+            <CompanionTraits traits={cs.traits} list={cs.traitList} lib={lib} onChange={(traits) => setCompanion(n, (x) => ({ ...x, traits }))} />
+            <CompanionAbilities
+              abilities={cs.abilities}
+              notes={cs.spellNotes}
+              used={c.usedAbilities}
+              lib={lib}
+              onUsed={(usedAbilities) => setCompanion(n, (x) => ({ ...x, usedAbilities }))}
+              onAdd={(id) => setCompanion(n, (x) => ({ ...x, extraAbilities: [...x.extraAbilities, id] }))}
+              onRemoveAdded={(k) => setCompanion(n, (x) => ({ ...x, extraAbilities: x.extraAbilities.filter((_, j) => j !== k) }))}
+            />
             <CompanionGearList
               gear={cs.gear}
+              usesSpent={c.usesSpent}
               lib={lib}
-              itemEntries={itemEntries}
-              onChange={(gear) => setCompanion(n, (x) => ({ ...x, gear }))}
+              onChange={(gear, usesSpent) => setCompanion(n, (x) => ({ ...x, gear, usesSpent }))}
             />
             <div className="stack">
               {health !== undefined && (
@@ -148,7 +151,6 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
               <Toggle label="Diseased" checked={c.diseased} onChange={(v) => setCompanion(n, (x) => ({ ...x, diseased: v }))} />
               <Toggle label="Badly wounded" checked={c.badlyWounded} onChange={(v) => setCompanion(n, (x) => ({ ...x, badlyWounded: v }))} />
               <Stepper label="Hunger" value={c.hunger} onChange={(v) => setCompanion(n, (x) => ({ ...x, hunger: v }))} />
-              <Toggle label="Endures hardship" checked={c.hardy} onChange={(v) => setCompanion(n, (x) => ({ ...x, hardy: v }))} />
               <details className="progression">
                 <summary>
                   Progression · {c.progressionPoints} points
@@ -293,74 +295,3 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
   )
 }
 
-/** A companion's gear: starts from its listing, then items can be removed and added like a ranger's. */
-function CompanionGearList({
-  gear,
-  lib,
-  itemEntries,
-  onChange,
-}: {
-  gear: CompanionGear[]
-  lib: EditorProps['lib']
-  itemEntries: ReturnType<typeof toEntry>[]
-  onChange: (gear: CompanionGear[]) => void
-}) {
-  const [adding, setAdding] = useState(false)
-  const [other, setOther] = useState('')
-  return (
-    <details className="companion-gear">
-      <summary>
-        <strong>Gear:</strong> {gear.length ? gear.map((g) => (g.itemId && lib.tables.items.byId.get(g.itemId)?.name) || g.name).join(', ') : 'none'}
-      </summary>
-      <ul className="entries">
-        {gear.map((g, k) => {
-          const item = g.itemId ? lib.tables.items.byId.get(g.itemId) : undefined
-          return (
-            <li key={`${g.name}-${k}`} className="entry">
-              <div className="entry-head">
-                <span>{item?.name ?? g.name}</span>
-                <button type="button" className="danger" aria-label={`Remove ${item?.name ?? g.name}`} onClick={() => onChange(gear.filter((_, j) => j !== k))}>
-                  ×
-                </button>
-              </div>
-              {item?.description && <div className="muted">{item.description}</div>}
-            </li>
-          )
-        })}
-      </ul>
-      {adding ? (
-        <div className="stack">
-          <Picker
-            entries={itemEntries}
-            selected={gear.flatMap((g) => (g.itemId ? [g.itemId] : []))}
-            addOnly
-            placeholder="Search items to add"
-            onToggle={(id) => {
-              const item = lib.tables.items.byId.get(id)
-              if (item) onChange([...gear, { name: item.name, itemId: id }])
-            }}
-          />
-          <form
-            className="row"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (other.trim()) onChange([...gear, { name: other.trim() }])
-              setOther('')
-            }}
-          >
-            <input aria-label="Other gear" placeholder="Other gear" value={other} onChange={(e) => setOther(e.target.value)} />
-            <button type="submit">Add</button>
-          </form>
-          <button type="button" onClick={() => setAdding(false)}>
-            Done
-          </button>
-        </div>
-      ) : (
-        <button type="button" onClick={() => setAdding(true)}>
-          Add gear
-        </button>
-      )}
-      <p className="muted">The companion's stat line already counts its starting gear. If a swap changes a stat, use Other stat adjustments.</p>
-    </details>
-  )
-}
