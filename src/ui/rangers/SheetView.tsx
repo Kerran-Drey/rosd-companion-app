@@ -21,36 +21,33 @@ export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: Ed
     ...sheet.abilities.map((a, n) => ({ key: `${a.id}#${n}`, name: a.name, description: a.description, tags: abilityTags(a) })),
   ]
 
-  const statCell = (k: StatKey) => {
-    const v = k === 'fight' ? formatWithDamage(stats.fight, damage.fight) : k === 'shoot' ? formatWithDamage(stats.shoot, damage.shoot) : fmt(stats[k])
-    const changed = stats[k] !== baseStats[k]
-    return (
-      <div key={k} className={changed ? 'stat changed' : 'stat'}>
-        <span className="stat-label">{STAT_LABELS[k]}</span>
-        <span className="stat-value">{v}</span>
-        {changed && <span className="muted stat-base">base {fmt(baseStats[k])}</span>}
-      </div>
-    )
-  }
+  const statValue = (k: StatKey) =>
+    k === 'fight' ? formatWithDamage(stats.fight, damage.fight) : k === 'shoot' ? formatWithDamage(stats.shoot, damage.shoot) : fmt(stats[k])
 
   const xp = sheet.xp
   const pct = xp.toNextLevel === undefined ? 100 : Math.round((xp.overflow / (xp.overflow + xp.toNextLevel)) * 100)
+  const setCond = (patch: Partial<typeof cond>) => setBuild((b) => ({ ...b, conditions: { ...b.conditions, ...patch } }))
 
   return (
-    <div className="sheet">
-      <div className="sheet-head">
+    <div className="char-sheet">
+      <div className="cs-head">
         <Portrait src={record.portrait} name={record.build.name} onChange={(portrait) => setRecord((r) => ({ ...r, portrait }))} />
-        <div>
-          <span className="big">{sheet.level}</span> level
-        </div>
-        <div className="xp">
-          <div className="muted">
-            {xp.xp} XP{xp.toNextLevel !== undefined ? ` · ${xp.toNextLevel} to next level` : ''}
-          </div>
-          <div className="bar" aria-hidden>
-            <span style={{ width: `${pct}%` }} />
-          </div>
-        </div>
+        <dl className="cs-id">
+          <dt>Ranger</dt>
+          <dd className="cs-name">{record.build.name || 'Unnamed'}</dd>
+          <dt>Level</dt>
+          <dd className="cs-num">{sheet.level}</dd>
+          <dt>Class</dt>
+          <dd>{sheet.className || '–'}</dd>
+          <dt>XP</dt>
+          <dd className="cs-xp">
+            <span className="cs-num">{xp.xp}</span>
+            {xp.toNextLevel !== undefined && <span className="muted"> · {xp.toNextLevel} to next level</span>}
+            <span className="bar" aria-hidden>
+              <span style={{ width: `${pct}%` }} />
+            </span>
+          </dd>
+        </dl>
       </div>
 
       {cond.poisoned && (
@@ -58,11 +55,35 @@ export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: Ed
           {POISON_NOTE}
         </p>
       )}
-      <div className="stats">{STAT_KEYS.map(statCell)}</div>
 
-      <div className="card health">
+      <table className="cs-stats">
+        <thead>
+          <tr>
+            {STAT_KEYS.map((k) => (
+              <th key={k} scope="col">
+                {STAT_LABELS[k]}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            {STAT_KEYS.map((k) => {
+              const changed = stats[k] !== baseStats[k]
+              return (
+                <td key={k} className={changed ? 'changed' : undefined}>
+                  <span className="stat-value">{statValue(k)}</span>
+                  {changed && <span className="muted stat-base">base {fmt(baseStats[k])}</span>}
+                </td>
+              )
+            })}
+          </tr>
+        </tbody>
+      </table>
+
+      <div className="cs-health">
         <Stepper
-          label={<strong>Health now</strong>}
+          label={<strong>Current health</strong>}
           value={health}
           min={-99}
           max={stats.health}
@@ -76,79 +97,85 @@ export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: Ed
         )}
       </div>
 
-      <h3>Conditions</h3>
-      <div className="stack">
-        <Toggle
-          label="Poisoned"
-          checked={cond.poisoned}
-          onChange={(v) => setBuild((b) => ({ ...b, conditions: { ...b.conditions, poisoned: v } }))}
-        />
-        <Toggle
-          label="Diseased"
-          checked={cond.diseased}
-          onChange={(v) => setBuild((b) => ({ ...b, conditions: { ...b.conditions, diseased: v } }))}
-        />
-        <Toggle
-          label="Badly wounded"
-          checked={cond.badlyWounded}
-          onChange={(v) => setBuild((b) => ({ ...b, conditions: { ...b.conditions, badlyWounded: v } }))}
-        />
-        <Stepper label="Hunger" value={cond.hunger} onChange={(v) => setBuild((b) => ({ ...b, conditions: { ...b.conditions, hunger: v } }))} />
+      <div className="cs-grid">
+        <section className="cs-sec">
+          <h3 className="cs-band">Heroic Abilities and Spells</h3>
+          <ul className="entries cs-rows">
+            {abilityRows.map(({ key, name, description, tags }) => (
+              <Entry key={key} name={name} description={description} tags={tags} lead={<UsedBox used={used.has(key)} name={name} onChange={(v) => setUsed(key, v)} />} />
+            ))}
+            {abilityRows.length === 0 && <li className="muted">None yet.</li>}
+          </ul>
+          {used.size > 0 && (
+            <button type="button" className="cs-foot" onClick={() => setPlay({ usedAbilities: [] })}>
+              Ready all for a new scenario
+            </button>
+          )}
+        </section>
+
+        <section className="cs-sec">
+          <h3 className="cs-band">Traits and Limitations</h3>
+          <ul className="entries cs-rows">
+            {sheet.traits.map((t) => (
+              <Entry key={t.id} name={t.name} description={t.description} />
+            ))}
+            {sheet.limitations.map((l) => (
+              <Entry key={l.id} name={l.name} description={l.description} tags={[l.severity === 'class' ? 'class' : l.severity]} />
+            ))}
+            {sheet.boughtOffLimitations.map((l) => (
+              <Entry key={`off-${l.id}`} name={l.name} description={l.description} tags={['bought off']} />
+            ))}
+            {sheet.traits.length + sheet.limitations.length === 0 && <li className="muted">None.</li>}
+          </ul>
+        </section>
+
+        <section className="cs-sec">
+          <h3 className="cs-band">Status</h3>
+          <div className="cs-pad">
+            <Toggle label="Poisoned" checked={cond.poisoned} onChange={(v) => setCond({ poisoned: v })} />
+            <Toggle label="Diseased" checked={cond.diseased} onChange={(v) => setCond({ diseased: v })} />
+            <Toggle label="Badly wounded" checked={cond.badlyWounded} onChange={(v) => setCond({ badlyWounded: v })} />
+            <Stepper label="Hunger level" value={cond.hunger} onChange={(v) => setCond({ hunger: v })} />
+            <Injuries {...{ record, lib, setBuild }} />
+          </div>
+        </section>
+
+        <section className="cs-sec">
+          <h3 className="cs-band">Skills</h3>
+          <ul className="cs-skills">
+            {SKILL_KEYS.map((k) => (
+              <li key={k} className={sheet.skills[k] > 0 ? 'pos' : sheet.skills[k] < 0 ? 'neg' : undefined}>
+                <span>{SKILL_LABELS[k]}</span>
+                <strong>
+                  {sheet.skills[k] > 0 ? '+' : ''}
+                  {sheet.skills[k]}
+                </strong>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
 
-      <h3>Skills</h3>
-      <ul className="skills">
-        {SKILL_KEYS.map((k) => (
-          <li key={k} className={sheet.skills[k] > 0 ? 'pos' : sheet.skills[k] < 0 ? 'neg' : undefined}>
-            <span>{SKILL_LABELS[k]}</span>
-            <strong>
-              {sheet.skills[k] > 0 ? '+' : ''}
-              {sheet.skills[k]}
-            </strong>
-          </li>
-        ))}
-      </ul>
+      <section className="cs-sec cs-items">
+        <h3 className="cs-band">Items</h3>
+        <div className="cs-pad">
+          <GearEditor {...{ record, sheet, lib, rules, setRecord, setBuild }} atTable />
+        </div>
+      </section>
 
-      <h3>Heroic abilities and spells</h3>
-      <p className="muted">Tick each one as you use it in the scenario.</p>
-      <ul className="entries">
-        {abilityRows.map(({ key, name, description, tags }) => (
-          <Entry key={key} name={name} description={description} tags={tags} lead={<UsedBox used={used.has(key)} name={name} onChange={(v) => setUsed(key, v)} />} />
-        ))}
-        {abilityRows.length === 0 && <li className="muted">None yet.</li>}
-      </ul>
-      {used.size > 0 && (
-        <button type="button" onClick={() => setPlay({ usedAbilities: [] })}>
-          Ready all for a new scenario
-        </button>
-      )}
-
-      <h3>Traits and limitations</h3>
-      <ul className="entries">
-        {sheet.traits.map((t) => (
-          <Entry key={t.id} name={t.name} description={t.description} tags={['trait']} />
-        ))}
-        {sheet.limitations.map((l) => (
-          <Entry key={l.id} name={l.name} description={l.description} tags={[l.severity === 'class' ? 'class limitation' : 'limitation']} />
-        ))}
-        {sheet.boughtOffLimitations.map((l) => (
-          <Entry key={`off-${l.id}`} name={l.name} description={l.description} tags={['bought off']} />
-        ))}
-      </ul>
-
-      <h3>Gear</h3>
-      <GearEditor {...{ record, sheet, lib, rules, setRecord, setBuild }} atTable />
-
-      <Injuries {...{ record, lib, setBuild }} />
-
-      <h3>Recruitment</h3>
-      <p>
-        <strong>{fmt(sheet.recruitment.totalRecruitmentPoints)}</strong> recruitment points, up to{' '}
-        <strong>{sheet.recruitment.maxCompanions}</strong> companions for {record.players} player{record.players === 1 ? '' : 's'}.
-      </p>
-
-      <h3>Notes</h3>
-      <textarea rows={4} value={play.notes} onChange={(e) => setPlay({ notes: e.target.value })} aria-label="Notes" />
+      <div className="cs-grid cs-grid-2">
+        <section className="cs-sec">
+          <h3 className="cs-band">Recruitment</h3>
+          <p className="cs-pad">
+            <strong>{fmt(sheet.recruitment.totalRecruitmentPoints)}</strong> recruitment points, up to{' '}
+            <strong>{sheet.recruitment.maxCompanions}</strong> companions for {record.players} player{record.players === 1 ? '' : 's'}.
+          </p>
+        </section>
+        <section className="cs-sec">
+          <h3 className="cs-band">Notes</h3>
+          <textarea rows={4} value={play.notes} onChange={(e) => setPlay({ notes: e.target.value })} aria-label="Notes" />
+        </section>
+      </div>
 
       <Warnings warnings={sheet.warnings.filter((w) => w.code !== 'condition.poisoned')} />
     </div>
@@ -160,7 +187,7 @@ function Injuries({ record, lib, setBuild }: Pick<EditorProps, 'record' | 'lib' 
   const entries = [...lib.tables.injuries.all].sort(byName).map((i) => toEntry(i, () => []))
   return (
     <>
-      <h3>Permanent injuries</h3>
+      <h4 className="cs-sub">Injuries</h4>
       <ul className="entries">
         {injuries.map((id, n) => {
           const inj = lib.tables.injuries.byId.get(id)
