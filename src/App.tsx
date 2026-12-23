@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react'
 import { followAliases } from './content/library.ts'
 import { CampaignPage } from './ui/CampaignPage.tsx'
+import { AppVersion, UpdateBanner } from './ui/AppVersion.tsx'
 import { LibraryPage } from './ui/LibraryPage.tsx'
+import { ImportBanner } from './ui/PdfImport.tsx'
 import { RangersPage } from './ui/rangers/RangersPage.tsx'
 import { ScenarioPage } from './ui/ScenarioPage.tsx'
 import { emptyCampaign, emptyEnemyPortraits, emptyQuickNotes, emptyScenario } from './storage/table.ts'
 import { RulesPage } from './ui/RulesPage.tsx'
 import { useLibrary } from './ui/useLibrary.ts'
+import { usePdfImport } from './ui/usePdfImport.ts'
 import { useRangers } from './ui/useRangers.ts'
 import { useStoredState } from './ui/useStoredState.ts'
 
@@ -21,6 +24,7 @@ const TABS: [Tab, string][] = [
 
 export default function App() {
   const state = useLibrary()
+  const pdf = usePdfImport(state)
   const saved = useRangers()
   const [campaign, setCampaign] = useStoredState('campaign', emptyCampaign)
   const [savedScenario, setScenario] = useStoredState('currentScenario', emptyScenario)
@@ -47,11 +51,13 @@ export default function App() {
         </nav>
       </header>
       <main>
+        {pdf.step.step === 'pick' && <UpdateBanner />}
+        {tab !== 'library' && <ImportBanner pdf={pdf} onOpen={() => setTab('library')} />}
         {state.error && <p role="alert">Storage error: {state.error}</p>}
         {state.loading ? (
           <p>Loading…</p>
         ) : tab === 'library' ? (
-          <LibraryPage state={state} enemyPortraits={enemyPortraits} setEnemyPortraits={setEnemyPortraits} />
+          <LibraryPage state={state} pdf={pdf} enemyPortraits={enemyPortraits} setEnemyPortraits={setEnemyPortraits} />
         ) : tab === 'campaign' ? (
           <CampaignPage state={state} campaign={campaign} setCampaign={setCampaign} />
         ) : tab === 'rules' ? (
@@ -70,6 +76,7 @@ export default function App() {
         )}
       </main>
       <footer>
+        <AppVersion />
         Unofficial fan-made tool. Rangers of Shadow Deep is by Joseph A. McCullough. This app contains no text, names
         or tables from the books; you supply your own.
       </footer>

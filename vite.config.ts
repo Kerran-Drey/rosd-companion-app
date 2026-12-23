@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { execSync } from 'node:child_process'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -6,8 +7,22 @@ import { VitePWA } from 'vite-plugin-pwa'
 // BASE_PATH lets the same build serve from a sub-path such as GitHub Pages.
 const base = process.env.BASE_PATH ?? '/'
 
+/** The commit this build is made from, so a player can say which version they have. */
+function commit(): string {
+  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA.slice(0, 7)
+  try {
+    return execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+  } catch {
+    return 'local'
+  }
+}
+
 export default defineConfig({
   base,
+  define: {
+    __APP_BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
+    __APP_COMMIT__: JSON.stringify(commit()),
+  },
   plugins: [
     react(),
     VitePWA({

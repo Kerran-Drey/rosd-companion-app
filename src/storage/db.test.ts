@@ -8,7 +8,7 @@ describe('pack storage', () => {
     const database = new CompanionDb('test-db')
     const pack = await buildHomebrewPack()
     await savePack(pack, database)
-    await savePack(pack, database)
+    expect(await savePack(pack, database)).toEqual(pack)
     expect((await listPacks(database)).map((p) => p.id)).toEqual([pack.id])
     await deletePack(pack.id, database)
     expect(await listPacks(database)).toEqual([])

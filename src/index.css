@@ -63,6 +63,10 @@ summary { cursor: pointer; font-weight: 600; }
 .log th, .log td { text-align: left; padding: 4px; border-bottom: 1px solid var(--line); }
 .log td:last-child { font-variant-numeric: tabular-nums; }
 footer { margin-top: 48px; color: var(--muted); font-size: 0.85em; }
+.version { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.banner { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin: 16px 0; }
+.warn { color: var(--danger); font-size: 0.9em; }
+.details { white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; font-size: 0.85em; }
 
 /* --- Shared controls ------------------------------------------------------ */
 button { min-height: 40px; touch-action: manipulation; }

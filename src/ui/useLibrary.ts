@@ -12,7 +12,8 @@ export interface LibraryState {
   /** Whether rules tables were present when the app opened. */
   startedWithRules: boolean
   error: string | undefined
-  save: (pack: ContentPack) => Promise<void>
+  /** Save a pack. Returns it as read back from the device; rejects when it could not be saved. */
+  save: (pack: ContentPack) => Promise<ContentPack>
   remove: (id: string) => Promise<void>
 }
 
@@ -47,8 +48,9 @@ export function useLibrary(): LibraryState {
 
   const save = useCallback(
     async (pack: ContentPack) => {
-      await savePack(pack)
+      const saved = await savePack(pack)
       await refresh()
+      return saved
     },
     [refresh],
   )

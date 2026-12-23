@@ -2,13 +2,16 @@ import { useState } from 'react'
 import { importDatabaseCsv, type ImportReport } from '../content/database-import.ts'
 import { importGmCsv } from '../content/gm-import.ts'
 import { packToJson, parsePackJson } from '../content/pack-file.ts'
-import { TABLES, type ContentPack } from '../content/schema.ts'
+import { describeSetup, missingParts } from '../content/pack-check.ts'
+import { TABLES } from '../content/schema.ts'
 import type { EnemyPortraits } from '../storage/table.ts'
 import { EnemyPortraitsView } from './EnemyPortraitsView.tsx'
 import { HomebrewEditor } from './homebrew/HomebrewEditor.tsx'
-import { TABLE_LABELS } from './labels.ts'
-import { PdfImport } from './PdfImport.tsx'
+import { APP_VERSION } from './AppVersion.tsx'
+import { counts, TABLE_LABELS } from './labels.ts'
+import { ImportBanner, PdfImport } from './PdfImport.tsx'
 import type { LibraryState } from './useLibrary.ts'
+import type { PdfImportState } from './usePdfImport.ts'
 
 function download(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
@@ -19,19 +22,14 @@ function download(name: string, text: string) {
   URL.revokeObjectURL(url)
 }
 
-function counts(pack: ContentPack): string {
-  const parts = TABLES.filter((t) => pack[t].length > 0).map((t) => `${pack[t].length} ${TABLE_LABELS[t].toLowerCase()}`)
-  if (pack.quickRules.length) parts.push(`${pack.quickRules.length} rules sections`)
-  if (pack.rules) parts.push('rules tables')
-  return parts.join(', ') || 'empty'
-}
-
 export function LibraryPage({
   state,
+  pdf,
   enemyPortraits,
   setEnemyPortraits,
 }: {
   state: LibraryState
+  pdf: PdfImportState
   enemyPortraits: EnemyPortraits
   setEnemyPortraits: (f: (p: EnemyPortraits) => EnemyPortraits) => void
 }) {
@@ -62,7 +60,7 @@ export function LibraryPage({
         const previous = state.stored.find((x) => x.id === pack.id)?.pack
         const kept = !pack.rules && previous?.rules
         await state.save(kept ? { ...pack, rules: previous.rules } : pack)
-        setMessage(`Imported ${file.name}.${kept ? ' Your rules tables were kept.' : ''}`)
+        setMessage(`Imported ${file.name}.${kept ? ' Your rules tables were kept.' : ''}${pack.enemies.length ? '' : ' It has no enemies: check that the export holds the enemy columns of the Database tab.'}`)
       }
     } catch (e) {
       setMessage(`Could not read ${file.name}: ${e instanceof Error ? e.message : String(e)}`)
@@ -103,6 +101,7 @@ export function LibraryPage({
     return (
       <section>
         {viewNav}
+        <ImportBanner pdf={pdf} onOpen={() => setView('library')} />
         <EnemyPortraitsView state={state} portraits={enemyPortraits} setPortraits={setEnemyPortraits} />
       </section>
     )
@@ -110,6 +109,7 @@ export function LibraryPage({
     return (
       <section>
         {viewNav}
+        <ImportBanner pdf={pdf} onOpen={() => setView('library')} />
         <HomebrewEditor state={state} />
       </section>
     )
@@ -123,7 +123,7 @@ export function LibraryPage({
         differ, the rulebook wins.
       </p>
 
-      <PdfImport state={state} />
+      <PdfImport state={state} pdf={pdf} />
 
       <div className="importers">
         <label className="file">
@@ -202,6 +202,11 @@ export function LibraryPage({
               <div className="muted">
                 {counts(s.pack)} · imported {new Date(s.importedAt).toLocaleString()}
               </div>
+              {missingParts(s.pack).length > 0 && (
+                <div className="warn">
+                  No {missingParts(s.pack).join(' and no ')} in this import. Import the {s.pack.kind === 'pdf' ? 'PDF' : 'file'} again.
+                </div>
+              )}
             </div>
             <div className="actions">
               <button onClick={() => download(`${s.id.replace(/[^a-z0-9]+/gi, '-')}.pack.json`, packToJson(s.pack))}>
@@ -214,6 +219,9 @@ export function LibraryPage({
           </li>
         ))}
       </ul>
+
+      {state.stored.length === 0 && <p>Nothing imported yet.</p>}
+      <CopyDetails state={state} />
 
       <h3>Browse</h3>
       {TABLES.map((t) => {
@@ -236,5 +244,41 @@ export function LibraryPage({
         )
       })}
     </section>
+  )
+}
+
+/** Something to paste into a message when an import looks wrong: counts and versions, no book content. */
+function CopyDetails({ state }: { state: LibraryState }) {
+  const [text, setText] = useState<string>()
+  const [copied, setCopied] = useState(false)
+  async function copy() {
+    const details = describeSetup({
+      version: APP_VERSION,
+      browser: navigator.userAgent,
+      installed: window.matchMedia('(display-mode: standalone)').matches,
+      packs: state.stored,
+      totals: { enemies: state.library.tables.enemies.all.length, rules: state.library.quickRules.length },
+    })
+    setText(details)
+    try {
+      await navigator.clipboard.writeText(details)
+      setCopied(true)
+    } catch {
+      setCopied(false)
+    }
+  }
+  return (
+    <div>
+      <p className="muted">Something missing? Copy the app version and these counts to send along. No book content is included.</p>
+      <button type="button" onClick={() => void copy()}>
+        Copy app details
+      </button>
+      {text && (
+        <>
+          <p role="status">{copied ? 'Copied.' : 'Select the text below to copy it.'}</p>
+          <pre className="details">{text}</pre>
+        </>
+      )}
+    </div>
   )
 }
