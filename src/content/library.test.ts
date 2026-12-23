@@ -53,6 +53,15 @@ describe('book and sheet together', () => {
     expect(lib.tables.items.all.map((i) => i.description)).toEqual(['mine'])
   })
 
+  it('shows the book\u2019s version of a rule instead of the sheet\u2019s', () => {
+    const rule = (id: string, title: string) => ({ id, title, section: '', body: id, source: { pack: 'x' } })
+    const lib = buildLibrary([
+      pack('pdf:core', 'pdf', { quickRules: [rule('book', 'Mud Table')] }),
+      pack('personal:gm', 'personal', { quickRules: [rule('sheet', 'MUD TABLE'), rule('own', 'Goats')] }),
+    ])
+    expect(lib.quickRules.map((q) => q.id).sort()).toEqual(['book', 'own'])
+  })
+
   it('adds a supplement\u2019s numbers to the main rules', () => {
     const lib = buildLibrary([
       pack('pdf:heroes', 'pdf', { rulesPatch: { creation: { maxTraitBuildPoints: 7 } } }),

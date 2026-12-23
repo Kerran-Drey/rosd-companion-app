@@ -112,6 +112,11 @@ function Review({
           </li>
         ))}
         {pack.rules && <li>Rules tables</li>}
+        {pack.quickRules.length > 0 && (
+          <li>
+            <strong>{pack.quickRules.length}</strong> Rules sections
+          </li>
+        )}
       </ul>
       {needsCore && (
         <p role="alert">

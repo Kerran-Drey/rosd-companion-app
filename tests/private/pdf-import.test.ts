@@ -42,6 +42,15 @@ describe.skipIf(!has('core.pdf', 'heroes.pdf'))('private rulebook PDFs', () => {
     expect(heroes.issues).toHaveLength(4)
   })
 
+  it('fills the Rules tab', () => {
+    expect(core.pack.quickRules).toHaveLength(60)
+    expect(heroes.pack.quickRules).toHaveLength(4)
+    for (const q of [...core.pack.quickRules, ...heroes.pack.quickRules]) {
+      expect(q.body.length).toBeGreaterThan(50)
+      for (const r of q.rows ?? []) expect(r.every((c) => c !== '')).toBe(true)
+    }
+  })
+
   it('gives every entry but a class a description', () => {
     for (const { pack } of [core, heroes]) {
       for (const t of TABLES.filter((x) => x !== 'classes')) {

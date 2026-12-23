@@ -24,6 +24,7 @@ import { readListing, type Known } from './listing.ts'
 import type { BookRecipe, ListSection } from './recipes.ts'
 import { RECIPES } from './recipes.ts'
 import { findNumber, readCoreRules, readOptionRules } from './rules-text.ts'
+import { readReference } from './reference.ts'
 import type { PageText } from './text.ts'
 
 /**
@@ -118,6 +119,11 @@ class BookReader {
     await this.readStatBlocks()
     if (this.recipe.rules) await this.readRules(this.recipe.rules)
     this.fillMissingStats()
+    const entries = new Set([...this.items.values(), ...this.injuries.values()].map((e) => headingKey(e.name)))
+    const reference = await readReference(this.book, this.headings, this.recipe.reference, this.recipe.packId, entries)
+    if (reference.missing) {
+      this.issues.push({ table: 'rules', message: `${reference.missing} ${reference.missing === 1 ? 'section or table' : 'sections or tables'} for the Rules tab could not be found in this printing.` })
+    }
 
     const pack = contentPackSchema.parse({
       format: 'rosd-companion/content-pack@1',
@@ -126,6 +132,7 @@ class BookReader {
       kind: 'pdf',
       createdAt: (this.options.now ?? new Date()).toISOString(),
       ...Object.fromEntries(TABLES.map((t) => [t, [...this[t].values()]])),
+      quickRules: reference.rules,
       rules: this.rules,
       rulesPatch: this.rulesPatch,
     })
