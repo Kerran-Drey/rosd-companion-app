@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { hasHook } from '../../content/library.ts'
 import { IMPROVABLE_STATS, SKILL_KEYS, SKILL_LABELS, STAT_LABELS } from '../../engine/types.ts'
 import { Entry, Picker, Stepper, Toggle } from '../components.tsx'
+import { Portrait } from '../Portrait.tsx'
 import { GearEditor } from './Gear.tsx'
 import { ThemePicker } from './ThemePicker.tsx'
 import { fmt } from '../util.ts'
@@ -75,6 +76,10 @@ function Background({ record, sheet, lib, rules, setRecord, setBuild }: EditorPr
   const cls = b.classId ? lib.tables.classes.byId.get(b.classId) : undefined
   return (
     <div className="stack">
+      <div className="portrait-field">
+        <Portrait src={record.portrait} name={b.name} size={112} onChange={(portrait) => setRecord((r) => ({ ...r, portrait }))} />
+        <span className="muted">Portrait (optional). Tap to pick a picture; it shows on the sheet.</span>
+      </div>
       <label>
         Name
         <input value={b.name} onChange={(e) => setBuild((x) => ({ ...x, name: e.target.value }))} />

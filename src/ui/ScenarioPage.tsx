@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { addScenarioToLog, computeEncounter } from '../engine/campaign.ts'
 import { STAT_KEYS, STAT_LABELS } from '../engine/types.ts'
-import type { CampaignState, CurrentScenario } from '../storage/table.ts'
+import type { CampaignState, CurrentScenario, EnemyPortraits } from '../storage/table.ts'
 import { emptyScenario } from '../storage/table.ts'
 import { ConfirmButton, Picker, Stepper, Toggle } from './components.tsx'
 import { byName } from './rangers/shared.ts'
 import type { LibraryState } from './useLibrary.ts'
 import type { RangersState } from './useRangers.ts'
+import { Portrait } from './Portrait.tsx'
 import { fmt } from './util.ts'
 
 /** The scenario being played: enemies on the table, kills, and XP to log. */
@@ -16,8 +17,11 @@ export function ScenarioPage({
   setScenario,
   setCampaign,
   rangers,
+  enemyPortraits,
 }: {
   state: LibraryState
+  /** Portraits the player gave enemy types, by name hash. */
+  enemyPortraits: EnemyPortraits
   scenario: CurrentScenario
   setScenario: (f: (s: CurrentScenario) => CurrentScenario) => void
   setCampaign: (f: (c: CampaignState) => CampaignState) => void
@@ -71,7 +75,10 @@ export function ScenarioPage({
         return (
           <div key={`${scenario.enemies[i].enemyId}-${i}`} className="card enemy">
             <div className="row">
-              <strong>{e?.name ?? 'Unknown enemy'}</strong>
+              <span className="enemy-name">
+                {e && enemyPortraits[e.nameHash] && <Portrait src={enemyPortraits[e.nameHash]} name={e.name} size={56} />}
+                <strong>{e?.name ?? 'Unknown enemy'}</strong>
+              </span>
               <span className="muted">{e?.xp === null || e === undefined ? '' : `${fmt(e.xp)} XP each`}</span>
             </div>
             {e && (

@@ -93,6 +93,7 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
                 src={c.portrait}
                 name={c.name || cs.companion?.name || ''}
                 onChange={(portrait) => setCompanion(n, (x) => ({ ...x, portrait }))}
+                size={96}
               />
               <dl className="cs-id">
                 <dt>

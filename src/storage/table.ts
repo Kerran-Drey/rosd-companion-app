@@ -38,3 +38,8 @@ export const quickNotesSchema = z.array(
 )
 export type QuickNotes = z.infer<typeof quickNotesSchema>
 export const emptyQuickNotes = (): QuickNotes => []
+
+/** Portraits the player gave enemy types, as small data URLs, keyed by the enemy's name hash. */
+export const enemyPortraitsSchema = z.record(z.string(), z.string())
+export type EnemyPortraits = z.infer<typeof enemyPortraitsSchema>
+export const emptyEnemyPortraits = (): EnemyPortraits => ({})
