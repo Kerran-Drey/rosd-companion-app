@@ -50,7 +50,8 @@ diseased are separate conditions: poison shows a reminder that the figure gets
 one action per activation, and disease applies the stat effect from the rules
 tables (`conditions.diseased`, or the older combined `poisonedOrDiseased`).
 
-The **Rules** tab shows quick rules reminders. The app ships none: they come
+The **Rules** tab shows the rules sections and reference tables of an imported
+rulebook PDF, and quick rules reminders. The app ships none. Reminders come
 from optional `Quick Rule Section`, `Quick Rule` and `Quick Rule Text` columns
 in the Database tab, or the player types them in and can export them as a pack.
 Players can also export the sheet's GM tab as CSV (File › Download ›
@@ -137,6 +138,8 @@ The code is in `src/pdf`:
 - `recipes.ts` says where each supported book keeps its lists. A heading is
   stored as a hash, so the code holds no book text, and a printing with
   shifted pages still works. To add a book, add a recipe.
+- `reference.ts` reads the rules sections and tables for the **Rules** tab, in
+  the order the recipe lists them. Scenarios are left out.
 - `rules-text.ts` reads the rules tables' numbers out of sentences and tables.
 - `import-book.ts` puts it together into a content pack (`kind: 'pdf'`), and
   `review.ts` applies the player's corrections.

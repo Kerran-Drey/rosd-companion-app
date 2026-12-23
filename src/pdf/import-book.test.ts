@@ -56,6 +56,28 @@ const pages = () => [
     .line('\u2022 Track: \u20131')
     .stats(120, ['6', '+1', '+0', '10', '+3', '16'])
     .page(4),
+  new TestPage()
+    .section('Washing Up')
+    .line('Roll a die for each plate. A roll of')
+    .line('7. That is a poor roll.')
+    .line('1. Fill the sink with a')
+    .indented('lot of water.')
+    .line('2. Scrub.')
+    .line('Then look at the table below.')
+    .at('SOAP TABLE', 100, 560)
+    .at('Die Roll', 60, 540, 12, 'bold')
+    .at('Soap', 160, 540, 12, 'bold')
+    .at('1\u20135', 70, 520)
+    .at('None', 150, 520)
+    .at('6+', 73, 490)
+    .at('Plenty of', 150, 497)
+    .at('soap', 150, 483)
+    .at('DRYING', 55, 440, 15, 'caps')
+    .at('A towel is needed for every single plate, and for most of the larger spoons too.', 55, 420)
+    .right()
+    .line('A plate is clean when it shines, or when')
+    .line('nobody is looking at it.')
+    .page(5),
 ]
 
 const recipe = async (): Promise<BookRecipe> => ({
@@ -68,6 +90,12 @@ const recipe = async (): Promise<BookRecipe> => ({
     { heading: await h('Quiet Tricks'), as: { table: 'abilities', isSpell: false } },
   ],
   options: { chapter: 'none', traits: 'none', limitations: 'none', major: 'none', minor: 'none' },
+  reference: [
+    {
+      title: 'Kitchen rules',
+      rules: [{ heading: await h('Washing Up'), boxes: true }, { table: await h('SOAP TABLE') }, { heading: await h('Not There') }],
+    },
+  ],
   expected: { items: 2, enemies: 2 },
 })
 
@@ -115,6 +143,29 @@ describe('importing a book', () => {
     ])
     expect(pack.traits).toMatchObject([{ name: 'Early Riser', buildPoints: 0, classOnly: true }])
     expect(issues.some((i) => i.table === 'classes' && /read 2 of/.test(i.message))).toBe(true)
+  })
+
+  it('reads rules sections and tables for the Rules tab, and says when one is not there', async () => {
+    const { pack, issues } = await read()
+    expect(pack.quickRules).toMatchObject([
+      {
+        section: 'Kitchen rules',
+        title: 'Washing Up',
+        source: { pack: 'pdf:kitchen', page: 5 },
+        body: [
+          'Roll a die for each plate. A roll of 7. That is a poor roll.',
+          '1. Fill the sink with a lot of water.',
+          '2. Scrub.',
+          'Then look at the table below.',
+          'A plate is clean when it shines, or when nobody is looking at it.',
+          '',
+          'Drying',
+          'A towel is needed for every single plate, and for most of the larger spoons too.',
+        ].join('\n'),
+      },
+      { title: 'Soap Table', rows: [['Die Roll', 'Soap'], ['1\u20135', 'None'], ['6+', 'Plenty of soap']] },
+    ])
+    expect(issues.some((i) => i.message.startsWith('1 section or table'))).toBe(true)
   })
 
   it('flags a stat the table does not have, a wrong count, and rules it cannot find', async () => {

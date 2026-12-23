@@ -23,8 +23,8 @@ const newId = () => globalThis.crypto?.randomUUID?.() ?? `n-${Date.now()}-${Math
 
 /**
  * Quick rules: short reminders of how the game plays. The app ships none;
- * they come from the player's packs (Quick Rule columns in the Database tab)
- * or are typed in here.
+ * they come from the player's packs (a rulebook PDF, the sheet's GM tab or its
+ * Quick Rule columns) or are typed in here.
  */
 export function RulesPage({
   state,
@@ -38,6 +38,8 @@ export function RulesPage({
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<Note>()
   const packNames = new Map([...state.builtin, ...state.stored.map((s) => s.pack)].map((p) => [p.id, p.name]))
+
+  const outdated = state.stored.filter((s) => s.pack.kind === 'pdf' && s.pack.quickRules.length === 0)
 
   const rows: Row[] = [
     ...state.library.quickRules.map((q) => ({ ...q, page: q.source.page, own: false, from: packNames.get(q.source.pack) })),
@@ -69,11 +71,17 @@ export function RulesPage({
   return (
     <section className="stack">
       <h2>Quick rules</h2>
+      {outdated.map((p) => (
+        <p key={p.id} className="card">
+          Import the {p.name} PDF again in the Content tab to add its rules here. It was imported before the app could
+          read them.
+        </p>
+      ))}
       {rows.length === 0 ? (
         <div className="card">
           <p>
-            No rules reminders yet. The app ships none, because they come from the books. To bring in your sheet's Quick
-            References, open the GM tab in Google Sheets, choose File › Download › Comma-separated values, and import that
+            No rules yet. The app ships none, because they come from the books. Import your rulebook PDF in the Content
+            tab to fill this page. To bring in your sheet's Quick References, open the GM tab in Google Sheets, choose File › Download › Comma-separated values, and import that
             file in the Content tab.
           </p>
           <p>You can also type your own below, or add these three columns to your Database tab:</p>

@@ -33,6 +33,7 @@ export interface Line extends At {
   boxed: boolean
   /** Starts in another font than the page's body text, such as a bold name. */
   accent: boolean
+  segment: Segment
 }
 
 export interface Block extends At {
@@ -93,6 +94,15 @@ function pageFlow(all: Segment[], width: number, at: At, bodyFont: string | unde
   const placed: Placed[] = [...rest.map((seg) => ({ y: seg.y, seg })), ...blocks.map((block) => ({ y: block.y, block }))]
   placed.sort((a, b) => b.y - a.y)
 
+  // A sidebar as wide as the page starts at its heading, so what is beside that heading's lines comes first.
+  const wide = (p: Placed) => p.seg !== undefined && isLeft(p.seg.x) && p.seg.right > middle + 15
+  const boxTop = placed.find((p, i) => {
+    if (!p.seg || headingLevel(p.seg) !== 3 || !isLeft(p.seg.x) || wide(p)) return false
+    const below = placed.slice(i + 1).filter((o) => !o.seg || isLeft(o.seg.x))
+    const text = below.find((o) => !o.seg || o.seg.text.length > 20)
+    return text !== undefined && wide(text) && text.seg !== undefined && isBody(text.seg)
+  })
+
   const ordered: Placed[] = []
   let left: Placed[] = []
   let right: Placed[] = []
@@ -104,7 +114,7 @@ function pageFlow(all: Segment[], width: number, at: At, bodyFont: string | unde
   for (const p of placed) {
     const x = p.seg?.x ?? p.block!.x
     const across = p.seg ? isLeft(x) && p.seg.right > middle + 15 : p.block!.wide
-    if (across) {
+    if (across || p === boxTop) {
       flush()
       ordered.push(p)
     } else if (isLeft(x)) left.push(p)
@@ -155,6 +165,7 @@ function pageFlow(all: Segment[], width: number, at: At, bodyFont: string | unde
         indent: offset > 15 && offset < 45,
         boxed,
         accent: bodyFont !== undefined && seg.font !== bodyFont,
+        segment: seg,
       })
     }
     last = seg
@@ -293,7 +304,7 @@ export async function numberedTable(book: Book, isTitle: (s: string) => Promise<
 }
 
 /** A table title is set in capitals. It can take two lines, so also try a line together with the one below it. */
-async function findTitle(all: Segment[], isTitle: (s: string) => Promise<boolean>): Promise<Segment | undefined> {
+export async function findTitle(all: Segment[], isTitle: (s: string) => Promise<boolean>): Promise<Segment | undefined> {
   for (const s of all) {
     if (!/^[A-Z][A-Z ,'\u2019-]{8,}$/.test(s.text)) continue
     if (await isTitle(s.text)) return s

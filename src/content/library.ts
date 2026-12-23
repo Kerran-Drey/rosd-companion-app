@@ -2,6 +2,7 @@ import { progressionFromQuickRules } from '../engine/progression-import.ts'
 import { applyRulesPatch, type RulesTables } from '../engine/rules.ts'
 import type { HookId } from './hooks.ts'
 import { findClass, findSame } from './match.ts'
+import { nameKey } from './names.ts'
 import type {
   Ability,
   Companion,
@@ -83,8 +84,13 @@ export function buildLibrary(input: ContentPack[]): Library {
 
   let rules: RulesTables | undefined
   const quickRules = new Map<string, QuickRule>()
+  // As with entries, the book's version of a rule replaces the sheet's.
+  const titleKey = (title: string) => nameKey(title).replace(/[^a-z0-9]/g, '')
+  const bookTitles = new Set(packs.filter((p) => p.kind === 'pdf').flatMap((p) => p.quickRules ?? []).map((q) => titleKey(q.title)))
   for (const pack of packs) {
-    for (const q of pack.quickRules ?? []) quickRules.set(q.id, q)
+    for (const q of pack.quickRules ?? []) {
+      if (rank(pack) !== 1 || !bookTitles.has(titleKey(q.title))) quickRules.set(q.id, q)
+    }
     if (pack.rules) rules = pack.rules
   }
   const quick = [...quickRules.values()]
