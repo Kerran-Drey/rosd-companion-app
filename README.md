@@ -129,7 +129,12 @@ In **Content**, choose a PDF under *Import a rulebook*: the Deluxe Edition
 first, then A Gathering of Heroes. The PDF is read on the device (with pdf.js,
 which also works offline), never uploaded and not kept. A review screen shows
 what was found, asks for anything the book does not print, and lists the
-numbers that change. Nothing is saved before that.
+numbers that change. Nothing is saved before that; until then the import stays
+open while you look at other tabs.
+
+The footer shows the app's version and checks for a newer one. If something is
+missing after an import, **Content > Copy app details** gives the version and
+the number of entries per import, without any book content.
 
 The code is in `src/pdf`:
 

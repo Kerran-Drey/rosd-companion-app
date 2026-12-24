@@ -1,47 +1,17 @@
-import { useState } from 'react'
+import { missingParts } from '../content/pack-check.ts'
 import { TABLES, type TableName } from '../content/schema.ts'
-import type { BookImport, BookIssue } from '../pdf/import-book.ts'
-import { applyReview, compareWithLibrary, type Difference, type ReviewEdits } from '../pdf/review.ts'
 import { STAT_LABELS, type StatKey } from '../engine/types.ts'
+import type { BookImport, BookIssue } from '../pdf/import-book.ts'
+import type { ReviewEdits } from '../pdf/review.ts'
 import { TABLE_LABELS } from './labels.ts'
 import type { LibraryState } from './useLibrary.ts'
-
-type Step =
-  | { step: 'pick'; message?: string }
-  | { step: 'read'; done: number; total: number }
-  | { step: 'review'; book: BookImport; differences: Difference[] }
+import type { ImportStep, PdfImportState } from './usePdfImport.ts'
 
 /** Import a rulebook PDF: pick it, wait while it is read on the device, check the result, save. */
-export function PdfImport({ state }: { state: LibraryState }) {
-  const [step, setStep] = useState<Step>({ step: 'pick' })
-
-  async function read(file: File) {
-    setStep({ step: 'read', done: 0, total: 0 })
-    try {
-      // pdf.js and the book reader are only loaded when they are needed.
-      const [{ readPdfFile }, { importBook }] = await Promise.all([import('../pdf/open-pdf.ts'), import('../pdf/import-book.ts')])
-      const pages = await readPdfFile(file, (done, total) => setStep({ step: 'read', done, total }))
-      const book = await importBook(pages, { library: state.library })
-      setStep({ step: 'review', book, differences: compareWithLibrary(book.pack, state.library) })
-    } catch (e) {
-      setStep({ step: 'pick', message: `Could not import ${file.name}: ${e instanceof Error ? e.message : String(e)}` })
-    }
-  }
-
+export function PdfImport({ state, pdf }: { state: LibraryState; pdf: PdfImportState }) {
+  const { step } = pdf
   if (step.step === 'review') {
-    return (
-      <Review
-        key={step.book.pack.createdAt}
-        book={step.book}
-        differences={step.differences}
-        needsCore={!step.book.pack.rules && !state.stored.some((p) => p.id === 'pdf:core')}
-        onCancel={() => setStep({ step: 'pick', message: 'Nothing was saved.' })}
-        onSave={async (edits) => {
-          await state.save(applyReview(step.book.pack, edits))
-          setStep({ step: 'pick', message: `Saved ${step.book.recipe.label}.` })
-        }}
-      />
-    )
+    return <Review review={step} pdf={pdf} needsCore={!step.book.pack.rules && !state.stored.some((p) => p.id === 'pdf:core')} />
   }
   const reading = step.step === 'read'
   return (
@@ -59,7 +29,7 @@ export function PdfImport({ state }: { state: LibraryState }) {
           disabled={reading}
           onChange={(e) => {
             const f = e.target.files?.[0]
-            if (f) void read(f)
+            if (f) void pdf.read(f)
             e.target.value = ''
           }}
         />
@@ -70,27 +40,35 @@ export function PdfImport({ state }: { state: LibraryState }) {
           <p className="muted">{step.total ? `Page ${step.done} of ${step.total}` : 'Opening the PDF'}</p>
         </>
       )}
-      {step.step === 'pick' && step.message && <p role="status">{step.message}</p>}
+      {step.step === 'pick' && step.message && <p role={step.failed ? 'alert' : 'status'}>{step.message}</p>}
     </div>
   )
 }
 
-function Review({
-  book,
-  differences,
-  needsCore,
-  onSave,
-  onCancel,
-}: {
-  book: BookImport
-  differences: Difference[]
-  needsCore: boolean
-  onSave: (edits: ReviewEdits) => Promise<void>
-  onCancel: () => void
-}) {
-  const [edits, setEdits] = useState<ReviewEdits>({ leaveOut: new Set(), stats: new Map() })
-  const [saving, setSaving] = useState(false)
+/** Shown outside the Library: a book that is still being read or checked is not in the app yet. */
+export function ImportBanner({ pdf, onOpen }: { pdf: PdfImportState; onOpen: () => void }) {
+  const { step } = pdf
+  if (step.step === 'pick') return null
+  return (
+    <div className="card banner" role="status">
+      <span>
+        {step.step === 'read'
+          ? 'Your PDF is still being read.'
+          : `${step.book.recipe.label} is not saved yet. Its enemies, rules and other entries appear after you save.`}
+      </span>
+      <button type="button" className={step.step === 'review' ? 'primary' : undefined} onClick={onOpen}>
+        {step.step === 'read' ? 'Show' : 'Check and save'}
+      </button>
+    </div>
+  )
+}
+
+function Review({ review, pdf, needsCore }: { review: Extract<ImportStep, { step: 'review' }>; pdf: PdfImportState; needsCore: boolean }) {
+  const { book, differences, edits, error } = review
+  const saving = !!review.saving
+  const setEdits = pdf.edit
   const { pack, issues, recipe } = book
+  const missing = missingParts(pack)
 
   const setStat = (id: string, key: StatKey, value: number | null) =>
     setEdits((e) => ({ ...e, stats: new Map(e.stats).set(id, { ...e.stats.get(id), [key]: value }) }))
@@ -105,6 +83,9 @@ function Review({
   return (
     <div className="card">
       <h3>Check {recipe.label}</h3>
+      <p>
+        <strong>Not saved yet.</strong> This is what was found. Save it to use it.
+      </p>
       <ul className="counts">
         {TABLES.filter((t) => pack[t].length || recipe.expected[t]).map((t) => (
           <li key={t}>
@@ -118,6 +99,11 @@ function Review({
           </li>
         )}
       </ul>
+      {missing.length > 0 && (
+        <p role="alert">
+          No {missing.join(' and no ')} were found in this PDF. Your printing may be laid out differently.
+        </p>
+      )}
       {needsCore && (
         <p role="alert">
           This book builds on the Deluxe Edition. You can save it now, but import the Deluxe Edition as well: the
@@ -151,19 +137,17 @@ function Review({
           </ul>
         </details>
       )}
+      {error && <p role="alert">{error}</p>}
       <div className="actions">
         <button
           type="button"
           className="primary"
           disabled={saving}
-          onClick={() => {
-            setSaving(true)
-            void onSave(edits).finally(() => setSaving(false))
-          }}
+          onClick={() => void pdf.save()}
         >
-          Save
+          {saving ? 'Saving…' : 'Save'}
         </button>
-        <button type="button" disabled={saving} onClick={onCancel}>
+        <button type="button" disabled={saving} onClick={pdf.cancel}>
           Cancel
         </button>
       </div>

@@ -51,8 +51,8 @@ export class CompanionDb extends Dexie {
 
 export const db = new CompanionDb()
 
-/** Save a pack, replacing any earlier import with the same id. */
-export async function savePack(pack: ContentPack, database: CompanionDb = db): Promise<void> {
+/** Save a pack, replacing any earlier import with the same id. Returns it as read back from the device. */
+export async function savePack(pack: ContentPack, database: CompanionDb = db): Promise<ContentPack> {
   const valid = contentPackSchema.parse(pack)
   await database.packs.put({
     id: valid.id,
@@ -61,6 +61,9 @@ export async function savePack(pack: ContentPack, database: CompanionDb = db): P
     importedAt: new Date().toISOString(),
     pack: valid,
   })
+  const row = await database.packs.get(valid.id)
+  if (!row) throw new Error('it could not be read back from storage.')
+  return row.pack
 }
 
 export async function listPacks(database: CompanionDb = db): Promise<StoredPack[]> {

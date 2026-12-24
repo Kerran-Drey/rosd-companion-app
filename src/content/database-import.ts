@@ -2,6 +2,7 @@ import Papa from 'papaparse'
 import { SKILL_KEYS } from '../engine/types.ts'
 import { hooksFor } from './hooks.ts'
 import { hashName, parseName } from './names.ts'
+import { DATABASE_PACK_ID } from './pack-check.ts'
 import type {
   Ability,
   ClassFeature,
@@ -167,7 +168,7 @@ export async function importDatabaseRows(
   rows: Rows,
   options: ImportOptions = {},
 ): Promise<{ pack: ContentPack; report: ImportReport }> {
-  const packId = options.packId ?? 'personal:database'
+  const packId = options.packId ?? DATABASE_PACK_ID
   const source = { pack: packId }
   const sheet = new Sheet(rows)
   const issues: ImportIssue[] = []
