@@ -4,7 +4,12 @@ import { Entry, Picker, Stepper, Toggle, Warnings } from '../components.tsx'
 import { fmt } from '../util.ts'
 import { Portrait } from '../Portrait.tsx'
 import { GearEditor } from './Gear.tsx'
-import { abilityTags, byName, generalTraitRules, toEntry, type EditorProps } from './shared.ts'
+import { rangerCards } from '../../print/cards.ts'
+import { CardPages } from '../print/CardPages.tsx'
+import { PrintButton } from '../print/PrintButton.tsx'
+import { PrintRangerSheet } from '../print/PrintSheets.tsx'
+import { themeStyle } from '../themes.ts'
+import { byName, generalTraitRules, itemTags, rangerAbilityRows, toEntry, type EditorProps } from './shared.ts'
 
 /** The ranger at the table: stats, health, conditions, skills, gear and notes. */
 export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: EditorProps) {
@@ -16,10 +21,7 @@ export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: Ed
   const used = new Set(play.usedAbilities)
   const setUsed = (key: string, v: boolean) =>
     setPlay({ usedAbilities: v ? [...play.usedAbilities.filter((k) => k !== key), key] : play.usedAbilities.filter((k) => k !== key) })
-  const abilityRows = [
-    ...sheet.classAbilities.map((a) => ({ key: `class:${a.name}`, name: a.name, description: a.description, tags: ['class'] })),
-    ...sheet.abilities.map((a, n) => ({ key: `${a.id}#${n}`, name: a.name, description: a.description, tags: abilityTags(a) })),
-  ]
+  const abilityRows = rangerAbilityRows(sheet)
 
   const statValue = (k: StatKey) =>
     k === 'fight' ? formatWithDamage(stats.fight, damage.fight) : k === 'shoot' ? formatWithDamage(stats.shoot, damage.shoot) : fmt(stats[k])
@@ -33,6 +35,18 @@ export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: Ed
 
   return (
     <div className="char-sheet">
+      <div className="print-bar cs-pad">
+        <PrintButton
+          title={`${record.build.name || 'Ranger'} sheet and cards`}
+          style={themeStyle(record.theme)}
+          render={() => (
+            <>
+              <PrintRangerSheet {...{ record, sheet, lib, showTraits }} />
+              <CardPages cards={rangerCards(sheet, itemTags)} />
+            </>
+          )}
+        />
+      </div>
       <div className="cs-head">
         {record.portrait && <Portrait src={record.portrait} name={record.build.name} size={112} />}
         <dl className="cs-id">

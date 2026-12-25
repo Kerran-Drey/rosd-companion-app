@@ -1,0 +1,85 @@
+/* Pages for the print dialog. They are laid out off screen, so that cards can measure their text. */
+.print-root {
+  /* Always the light colours: paper is white. */
+  --ink: #1d221f;
+  --muted: #555b56;
+  --paper: #fff;
+  --card: #fff;
+  --line: #b9b29f;
+  --danger: #9b2c1f;
+  --band: var(--theme-accent-light, #2f5d46);
+  --accent: var(--band);
+  position: absolute; left: -10000px; top: 0; width: 210mm; visibility: hidden;
+  background: #fff; color: var(--ink); color-scheme: light;
+  font-family: 'Merriweather', Georgia, 'Times New Roman', serif; line-height: 1.4;
+  -webkit-text-size-adjust: none; text-size-adjust: none;
+}
+.print-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@media print {
+  body.printing { background: #fff; }
+  body.printing #root { display: none; }
+  body.printing .print-root { position: static; width: auto; visibility: visible; }
+  :root:has(body.printing) { background: #fff; }
+}
+.print-page { break-after: page; }
+.print-page:last-child { break-after: auto; }
+.print-bar { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+.boxes { display: inline-flex; flex-wrap: wrap; gap: 1mm; }
+.boxes i { width: 3.4mm; height: 3.4mm; border: 0.3mm solid var(--ink); border-radius: 0.5mm; background: #fff; }
+.boxes i.marked { background: var(--band); border-color: var(--band); }
+
+/* --- Sheets: the wide-screen layout, whatever the paper or phone width ---- */
+.char-sheet.print-sheet { margin: 0; border: 0; padding: 9mm; font-size: 8.5pt; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.print-sheet .cs-band { font-size: 9pt; padding-inline: 1mm; white-space: nowrap; }
+.print-sheet > * { border-inline: 0.5mm solid var(--band); }
+.print-sheet > :last-child { border-bottom: 0.5mm solid var(--band); }
+.print-sheet .cs-head { gap: 4mm; }
+.print-sheet .cs-head .portrait { width: 24mm; height: 24mm; }
+.print-sheet .cs-id { grid-template-columns: auto minmax(0, 2fr) auto minmax(0, 1fr) auto minmax(0, 1.4fr); }
+.print-sheet .cs-id dt:nth-of-type(4) { grid-column: 1; }
+.print-sheet .cs-id .cs-xp { grid-column: 2 / -1; }
+.print-sheet .cs-health { gap: 3mm; padding: 2mm; }
+.print-sheet .cs-grid { grid-template-columns: 1.15fr 1.15fr 1fr 0.9fr; }
+.print-sheet .cs-grid.cs-grid-2 { grid-template-columns: 1fr 2fr; }
+.print-sheet .cs-sec { margin: 0; }
+.print-sheet .cs-sec.cs-wide { grid-column: span 2; }
+.print-sheet .cs-grid .cs-sec + .cs-sec { border-left: 0; }
+.print-sheet ul, .print-sheet ol { list-style: none; margin: 0; padding: 0; }
+.print-sheet .cs-rows > li, .print-slots li {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5mm 1.5mm; min-height: 6.5mm; padding: 0.6mm 2mm; border-bottom: 0.2mm solid var(--line); break-inside: avoid;
+}
+.print-slots li:last-child { border-bottom: 0; }
+.print-slots em { width: 12mm; color: var(--muted); }
+.print-sheet .boxes { margin-right: 0.5mm; }
+.print-slots .boxes, .print-sheet .cs-rows .tag ~ .boxes { margin-left: auto; }
+.print-sheet .tag { font-size: 6.5pt; padding: 0 1.5mm; }
+.print-sheet .cs-skills { display: grid; grid-template-columns: 1fr; }
+.print-sheet .cs-skills li { padding: 0.45mm 2mm; }
+.print-sheet .cs-pad p { margin: 0 0 1mm; }
+.print-notes { white-space: pre-wrap; min-height: 30mm; }
+.print-progression { columns: 3; padding: 1mm 2mm !important; }
+.print-progression li { display: flex; gap: 1.5mm; align-items: center; padding: 0.8mm 0; break-inside: avoid; }
+
+/* --- Cards: 63 × 88 mm, nine to a page on A4 and US Letter --------------- */
+.print-cards { display: grid; grid-template-columns: repeat(3, 63mm); grid-auto-rows: 88mm; justify-content: center; padding-top: 7mm; }
+.print-card {
+  width: 63mm; height: 88mm; display: flex; flex-direction: column; overflow: hidden; padding: 2.5mm;
+  /* Neighbours' outlines overlap, so one cut serves two cards. */
+  outline: 0.2mm dashed #888; outline-offset: -0.1mm; background: #fff; break-inside: avoid;
+}
+.print-card header { display: flex; align-items: center; justify-content: flex-start; gap: 2mm; flex: none; padding: 1.2mm 2mm; border: 0; background: var(--band); color: #fff; border-radius: 1mm 1mm 0 0; }
+.print-card header img { width: 13mm; height: 13mm; border-radius: 50%; object-fit: cover; border: 0.4mm solid #fff; }
+.print-card h3 { margin: 0; font: 700 10.5pt/1.2 'Playfair Display', Georgia, serif; overflow-wrap: anywhere; min-width: 0; }
+.print-card .cs-stats th { font-size: 5.8pt; padding: 0.3mm 0; }
+.print-card .cs-stats td { font-size: 10pt; font-weight: 700; padding: 0.4mm 0; }
+.print-card p { margin: 0; }
+.pc-kind { flex: none; font-size: 6.8pt; font-style: italic; color: var(--muted); padding: 1mm 0; }
+.pc-text { flex: 1; min-height: 0; overflow: hidden; line-height: 1.38; white-space: pre-line; }
+.pc-track { flex: none; display: flex; align-items: center; gap: 1.5mm; font-size: 7pt; padding-top: 1.2mm; }
+.pc-track .boxes { gap: 0.7mm; }
+.pc-health { display: grid; gap: 1mm; }
+.pc-health > span:first-child { font-size: 5.5pt; line-height: 1; color: var(--muted); }
+.pc-health .boxes { display: grid; grid-template-columns: repeat(20, 1fr); gap: 0.5mm; }
+.pc-health .boxes i { width: auto; height: auto; aspect-ratio: 1; }
+.print-card footer { flex: none; display: flex; justify-content: space-between; gap: 2mm; margin: 1.2mm 0 0; padding-top: 0.6mm; border-top: 0.2mm solid var(--line); font-size: 6pt; color: var(--muted); min-height: 3.4mm; }

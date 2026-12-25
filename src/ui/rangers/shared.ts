@@ -1,7 +1,9 @@
 import type { Library } from '../../content/library.ts'
 import type { Ability, Item, ItemKind, Limitation, Trait } from '../../content/schema.ts'
+import type { CompanionSheet } from '../../engine/companion.ts'
 import type { RangerBuild, RangerSheet } from '../../engine/ranger.ts'
-import type { RulesTables } from '../../engine/rules.ts'
+import type { CompanionProgressionRow, RulesTables } from '../../engine/rules.ts'
+import { SKILL_LABELS, STAT_LABELS, type SkillKey } from '../../engine/types.ts'
 import type { RangerRecord } from '../../storage/rangers.ts'
 import type { PickerEntry } from '../components.tsx'
 import { fmt } from '../util.ts'
@@ -69,4 +71,43 @@ export function generalTraitRules(lib: Library): { traits: boolean; limitations:
     traits: lib.tables.traits.all.some((t) => !lib.classOnlyTraits.has(t.id)),
     limitations: lib.tables.limitations.all.some((l) => l.severity !== 'class'),
   }
+}
+
+/** A progression reward in the app's own words, built from the rules table's numbers. */
+export function rewardLabel(row: CompanionProgressionRow): string {
+  const plus = `+${fmt(row.amount)}`
+  switch (row.reward) {
+    case 'fightOrShoot':
+      return `${plus} Fight or Shoot`
+    case 'skill':
+      return `${plus} to one skill${row.max === undefined ? '' : ` (up to +${fmt(row.max)})`}`
+    case 'heroicAbility':
+      return 'One heroic ability'
+    default:
+      return `${plus} ${STAT_LABELS[row.reward]}`
+  }
+}
+
+/** Class and chosen abilities, with the keys their tick boxes are saved under. */
+export function rangerAbilityRows(sheet: RangerSheet): { key: string; name: string; description?: string; tags: string[] }[] {
+  return [
+    ...sheet.classAbilities.map((a) => ({ key: `class:${a.name}`, name: a.name, description: a.description, tags: ['class'] })),
+    ...sheet.abilities.map((a, n) => ({ key: `${a.id}#${n}`, name: a.name, description: a.description, tags: abilityTags(a) })),
+  ]
+}
+
+/** The skill bonuses in a companion's listing, as written there. */
+export function listedCompanionSkills(cs: CompanionSheet): string[] {
+  return (cs.companion?.traitsAndSkills ?? '')
+    .split(/[,;\n]/)
+    .map((x) => x.trim())
+    .filter((x) => /[+-]\s*\d+\s*$/.test(x))
+}
+
+/** Skills raised through progression, with their new bonus. */
+export function companionSkillGains(cs: CompanionSheet): string[] {
+  const raised = cs.progression.steps
+    .filter((x) => x.reached && x.row.reward === 'skill' && x.choice)
+    .map((x) => x.choice as SkillKey)
+  return [...new Set(raised)].map((k) => `${SKILL_LABELS[k]} +${fmt(cs.skills[k] ?? 0)}`)
 }

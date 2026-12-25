@@ -8,6 +8,9 @@ import { byName } from './rangers/shared.ts'
 import type { LibraryState } from './useLibrary.ts'
 import type { RangersState } from './useRangers.ts'
 import { Portrait } from './Portrait.tsx'
+import { enemyCards } from '../print/cards.ts'
+import { CardPages } from './print/CardPages.tsx'
+import { PrintButton } from './print/PrintButton.tsx'
 import { fmt } from './util.ts'
 
 /** The scenario being played: enemies on the table, kills, and XP to log. */
@@ -68,7 +71,16 @@ export function ScenarioPage({
         <input placeholder="Title" value={scenario.title} onChange={(e) => setScenario((s) => ({ ...s, title: e.target.value }))} />
       </label>
 
-      <h3>Enemies</h3>
+      <div className="row">
+        <h3>Enemies</h3>
+        {result.lines.some((l) => l.enemy) && (
+          <PrintButton
+            label="Print cards to PDF"
+            title={`${scenario.title.trim() || 'Scenario'} enemy cards`}
+            render={() => <CardPages cards={enemyCards(result.lines.map((l) => l.enemy), enemyPortraits, scenario.title.trim())} />}
+          />
+        )}
+      </div>
       {scenario.enemies.length === 0 && <p className="muted">No enemies yet. Add the ones on the table to see their stats.</p>}
       {result.lines.map((l, i) => {
         const e = l.enemy

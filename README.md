@@ -92,6 +92,13 @@ button adds the total to the next empty row of the campaign log (and,
 optionally, to every ranger), and another clears the scenario. The
 **Campaign** log keeps notes for each scenario and is saved on the device.
 
+**Print to PDF** on the ranger sheet and on each companion prints the sheet in
+its wide layout, with boxes to tick, followed by cut-out cards (63 × 88 mm,
+nine to a page on A4 and US Letter) for abilities, spells and gear. **Print
+cards to PDF** in the Scenario tab does the same for the scenario's enemies.
+The buttons open the device's print dialog, where the player picks "Save as
+PDF" or a printer (`src/print`, `src/ui/print`).
+
 A ranger can be exported as a `.ranger.json` file. It holds only content ids
 and the player's choices, never book text.
 
