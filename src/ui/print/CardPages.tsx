@@ -7,27 +7,24 @@ const CARD_MM = { width: 63, height: 88 }
 interface CardLayout extends CardSpan {
   /** Text size in points. */
   size: number
-  largeArt: boolean
 }
 
 const TEXT_SIZES = [8.5, 8, 7.5, 7, 6.5]
-const at = (cols: number, rows: number, sizes: number[], largeArt = false): CardLayout[] =>
-  sizes.map((size) => ({ cols, rows, size, largeArt }))
+const at = (cols: number, rows: number, sizes: number[]): CardLayout[] => sizes.map((size) => ({ cols, rows, size }))
 
 /**
  * Layouts to try in turn. A text always stays on one card: when it is too
- * long at the smallest readable size, the card takes the place of two or
- * more. Only a text too long for a whole page gets smaller than that.
+ * long at the smallest readable size, the card gets a second half with the
+ * rest of the text, which folds behind the first. Only a text too long for a whole page gets smaller than that.
  */
 const LAYOUTS: CardLayout[] = [
-  ...at(1, 1, [8.5, 8, 7.5], true),
   ...at(1, 1, TEXT_SIZES),
   ...at(2, 1, TEXT_SIZES),
   ...at(2, 2, TEXT_SIZES),
   ...at(PAGE_SIDE, PAGE_SIDE, [...TEXT_SIZES, 6, 5, 4, 3]),
 ]
 
-const classes = (l: CardLayout) => [l.cols > 1 && `cols-${l.cols}`, l.largeArt && 'large-art'].filter(Boolean).join(' ')
+const classes = (l: CardLayout) => (l.cols > 1 ? `folds cols-${l.cols}` : '')
 
 /** Playing-card sized cards (63 × 88 mm), nine to a page, with shared edges to cut along. */
 export function CardPages({ cards }: { cards: PrintCard[] }) {
@@ -75,15 +72,13 @@ export function CardPages({ cards }: { cards: PrintCard[] }) {
 function layOut(el: HTMLElement): CardLayout {
   const body = el.querySelector<HTMLElement>('.gc-body')!
   const base = el.className
-  const hasArt = !!body.querySelector('img')
   const fits = (l: CardLayout) => {
-    if (l.largeArt && !hasArt) return false
     el.className = `${base} ${classes(l)}`
     el.style.width = `${l.cols * CARD_MM.width}mm`
     el.style.height = `${l.rows * CARD_MM.height}mm`
     body.style.fontSize = `${l.size}pt`
-    // Text columns that do not fit run off to the side.
-    return body.scrollHeight <= body.clientHeight && body.scrollWidth <= body.clientWidth
+    // On a folding card the whole card is set in columns, and what does not fit runs off to the side.
+    return l.cols > 1 ? el.scrollWidth <= el.clientWidth + 1 : body.scrollHeight <= body.clientHeight
   }
   return LAYOUTS.find(fits) ?? LAYOUTS[LAYOUTS.length - 1]
 }

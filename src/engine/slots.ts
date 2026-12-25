@@ -24,9 +24,37 @@ export interface SlotResult {
   open: number
   /** Slot entries filled. */
   used: number
+  /** Slots the items take, counting one that takes two as two and one that takes none as none. */
+  taken: number
+  /** Slots there are, counted the same way. As many are left as between `used` and `open`. */
+  total: number
   modifier: number
   adjustments: SlotAdjustment[]
   warnings: Warning[]
+}
+
+/** Slots an item takes. One that opens more slots than it fills takes none. */
+export const slotsTaken = (item: Item | undefined): number => Math.max(0, 1 - (item?.slotModifier ?? 0))
+
+export interface SlotLabel {
+  /** Such as "Slot 1", "Slots 2–3" or "No slot". */
+  label: string
+  /** Past the slots there are. */
+  over: boolean
+}
+
+/** The slots each item is in, in order, followed by the empty ones. */
+export function slotLabels(items: (Item | undefined)[], total: number): SlotLabel[] {
+  let last = 0
+  const filled = items.map((item) => {
+    const n = slotsTaken(item)
+    if (n === 0) return { label: 'No slot', over: false }
+    const first = last + 1
+    last += n
+    return { label: n === 1 ? `Slot ${first}` : `Slots ${first}–${last}`, over: last > total }
+  })
+  const empty = Array.from({ length: Math.max(0, total - last) }, (_, k) => ({ label: `Slot ${last + k + 1}`, over: false }))
+  return [...filled, ...empty]
 }
 
 /**
@@ -97,12 +125,14 @@ export function computeSlots(input: SlotInput, rules: RulesTables): SlotResult {
   const modifier = adjustments.reduce((s, a) => s + a.slots, 0)
   const open = Math.max(cfg.minSlots, Math.min(cfg.maxSlots, cfg.baseSlots + modifier))
   const used = input.items.length
+  const taken = input.items.reduce((s, i) => s + slotsTaken(i), 0)
+  const total = open + taken - used
   const warnings: Warning[] = []
   if (used > open) {
     warnings.push({
       code: 'slots.over',
-      message: `${used} items carried but only ${open} item slots are open.`,
+      message: `The items take ${taken} item slots, but there are only ${total}.`,
     })
   }
-  return { open, used, modifier, adjustments, warnings }
+  return { open, used, taken, total, modifier, adjustments, warnings }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { hookedItem, hookedTrait, testRules } from '../test/fixtures.ts'
-import { computeSlots, type SlotInput } from './slots.ts'
+import { computeSlots, slotLabels, type SlotInput } from './slots.ts'
 
 const knife = hookedItem('item:knife', ['throwingKnife'])
 const belt = hookedItem('item:belt', ['throwingKnifeBelt'], { slotModifier: 1 })
@@ -21,6 +21,11 @@ function slots(partial: Partial<SlotInput>) {
 describe('item slots', () => {
   it('opens the base slots with no modifiers', () => {
     expect(slots({}).open).toBe(5)
+  })
+
+  it('counts the slots items take, with as many left as open entries', () => {
+    expect(slots({ items: [twoHanded, rope] })).toMatchObject({ taken: 3, total: 5, used: 2, open: 4 })
+    expect(slots({ items: [belt, rope] })).toMatchObject({ taken: 1, total: 5, used: 2, open: 6 })
   })
 
   it('applies item and trait slot modifiers', () => {
@@ -81,5 +86,22 @@ describe('item slots', () => {
     const r = slots({ items: [twoHanded, rope, rope, rope, rope] })
     expect(r.open).toBe(4)
     expect(r.warnings.map((w) => w.code)).toEqual(['slots.over'])
+  })
+})
+
+describe('slotLabels', () => {
+  it('counts the slots each item takes', () => {
+    expect(slotLabels([rope, twoHanded, belt, rope], 6)).toEqual([
+      { label: 'Slot 1', over: false },
+      { label: 'Slots 2–3', over: false },
+      { label: 'No slot', over: false },
+      { label: 'Slot 4', over: false },
+      { label: 'Slot 5', over: false },
+      { label: 'Slot 6', over: false },
+    ])
+  })
+
+  it('marks items past the last slot', () => {
+    expect(slotLabels([rope, twoHanded], 2).map((l) => l.over)).toEqual([false, true])
   })
 })

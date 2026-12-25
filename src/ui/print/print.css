@@ -34,8 +34,11 @@
 .print-sheet > * { border-inline: 0.5mm solid var(--band); }
 .print-sheet > :last-child { border-bottom: 0.5mm solid var(--band); }
 .print-sheet .cs-head { gap: 4mm; }
-.print-sheet .cs-head .portrait { width: 24mm; height: 24mm; }
+.print-sheet .with-portrait { grid-template-columns: 46mm minmax(0, 1fr); grid-template-rows: 1fr auto auto; min-height: 46mm; }
+.print-sheet .with-portrait > * { grid-column: 2; }
+.print-sheet .with-portrait > .cs-portrait { grid-area: 1 / 1 / span 3 / auto; }
 .print-sheet .cs-id { grid-template-columns: auto minmax(0, 2fr) auto minmax(0, 1fr) auto minmax(0, 1.4fr); }
+.print-sheet .cs-id.cs-id-companion { grid-template-columns: auto minmax(0, 1.3fr) auto minmax(0, 1.1fr) auto minmax(0, 1fr); }
 .print-sheet .cs-id dt:nth-of-type(4) { grid-column: 1; }
 .print-sheet .cs-id .cs-xp { grid-column: 2 / -1; }
 .print-sheet .cs-health { gap: 3mm; padding: 2mm; }
@@ -49,7 +52,7 @@
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.5mm 1.5mm; min-height: 6.5mm; padding: 0.6mm 2mm; border-bottom: 0.2mm solid var(--line); break-inside: avoid;
 }
 .print-slots li:last-child { border-bottom: 0; }
-.print-slots em { width: 12mm; color: var(--muted); }
+.print-slots em { width: 15mm; white-space: nowrap; color: var(--muted); }
 .print-sheet .boxes { margin-right: 0.5mm; }
 .print-slots .boxes, .print-sheet .cs-rows .tag ~ .boxes { margin-left: auto; }
 .print-sheet .tag { font-size: 6.5pt; padding: 0 1.5mm; }
@@ -60,7 +63,7 @@
 .print-progression { columns: 3; padding: 1mm 2mm !important; }
 .print-progression li { display: flex; gap: 1.5mm; align-items: center; padding: 0.8mm 0; break-inside: avoid; }
 
-/* --- Cards: 63 × 88 mm, nine to a page on A4 and US Letter. Long text gets a card of several sizes. --- */
+/* --- Cards: 63 × 88 mm, nine to a page on A4 and US Letter. --- */
 .print-cards { display: grid; grid-template-columns: repeat(3, 63mm); grid-auto-rows: 88mm; justify-content: center; padding-top: 7mm; }
 .print-root .game-card {
   overflow: hidden; padding: 2.5mm; border: 0; border-radius: 0; font-size: 7pt; break-inside: avoid;
@@ -72,10 +75,16 @@
 .print-root .game-card .cs-stats td { font-size: 10pt; padding: 0.4mm 0; }
 .print-root .gc-kind { font-size: 6.8pt; padding: 1mm 0; }
 .print-root .gc-body { overflow: hidden; line-height: 1.38; }
-.print-root .gc-body img { width: 17mm; height: 17mm; margin: 0.6mm 2mm 0.6mm 0; border-radius: 1mm; }
-.print-root .large-art .gc-body img { float: none; display: block; width: 32mm; height: 32mm; margin: 0.6mm auto 1.6mm; }
-.print-root .cols-2 .gc-body { columns: 2; column-gap: 4mm; column-fill: auto; }
-.print-root .cols-3 .gc-body { columns: 3; column-gap: 4mm; column-fill: auto; }
+.print-root .gc-body img { width: 20mm; height: 20mm; margin: 0.6mm 2mm 0.6mm 0; border-radius: 1mm; }
 .print-root .gc-uses { font-size: 7pt; gap: 1.5mm; padding-top: 1.2mm; }
 .print-root .gc-uses .boxes i { border-color: var(--ink); }
 .print-root .gc-foot { margin-top: 1.2mm; padding-top: 0.6mm; border-top-width: 0.2mm; font-size: 6pt; min-height: 3.4mm; }
+/*
+ * A text too long for one card runs on to a second half. The card is set in columns the width of a normal
+ * card's text, so that the first half is laid out like any other card and the rest folds behind it.
+ */
+.print-root .folds { display: block; position: relative; columns: 2; column-gap: 5mm; column-fill: auto; padding-bottom: 7mm; }
+.print-root .folds.cols-3 { columns: 3; }
+.print-root .folds .gc-body { overflow: visible; }
+.print-root .folds .gc-foot { position: absolute; left: 2.5mm; bottom: 2.5mm; width: 58mm; }
+.print-root .folds.cols-2::after { content: ''; position: absolute; left: 63mm; top: 0; bottom: 0; border-left: 0.2mm dotted #aaa; }

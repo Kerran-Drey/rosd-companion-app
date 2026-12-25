@@ -1,4 +1,5 @@
 import { hasHook } from '../../content/library.ts'
+import { slotLabels } from '../../engine/slots.ts'
 import { Picker, Stepper } from '../components.tsx'
 import { byName, itemTags, toEntry, type EditorProps } from './shared.ts'
 
@@ -10,6 +11,7 @@ export function GearEditor({ record, sheet, lib, setRecord, atTable }: EditorPro
   const b = record.build
   const play = record.play
   const s = sheet.slots
+  const labels = slotLabels(b.items.map((id) => lib.tables.items.byId.get(id)), s.total)
   const spent = (n: number) => play.usesSpent[n] ?? 0
   const entries = [...lib.tables.items.all].sort((x, y) => x.kind.localeCompare(y.kind) || byName(x, y)).map((i) => toEntry(i, itemTags))
 
@@ -40,8 +42,8 @@ export function GearEditor({ record, sheet, lib, setRecord, atTable }: EditorPro
 
   return (
     <div className="stack">
-      <p className={s.used > s.open ? 'over' : 'muted'}>
-        {s.used} of {s.open} item slots used.
+      <p className={s.taken > s.total ? 'over' : 'muted'}>
+        {s.taken} of {s.total} item slots used.
       </p>
       <ol className="slots">
         {b.items.map((id, n) => {
@@ -49,7 +51,7 @@ export function GearEditor({ record, sheet, lib, setRecord, atTable }: EditorPro
           const max = atTable ? item?.maxUses : undefined
           const left = max ? max - spent(n) : 0
           return (
-            <li key={`${id}-${n}`} className={n >= s.open ? 'over' : undefined}>
+            <li key={`${id}-${n}`} data-slot={labels[n].label} className={labels[n].over ? 'over' : undefined}>
               <details>
                 <summary>
                   {item?.name ?? 'Unknown item'}
@@ -89,8 +91,8 @@ export function GearEditor({ record, sheet, lib, setRecord, atTable }: EditorPro
             </li>
           )
         })}
-        {Array.from({ length: Math.max(0, s.open - b.items.length) }, (_, k) => (
-          <li key={`empty-${k}`} className="slot-empty">
+        {labels.slice(b.items.length).map(({ label }) => (
+          <li key={label} data-slot={label} className="slot-empty">
             <span className="muted">Empty</span>
           </li>
         ))}

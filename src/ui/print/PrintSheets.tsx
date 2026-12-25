@@ -2,9 +2,11 @@ import type { ReactNode } from 'react'
 import type { Library } from '../../content/library.ts'
 import type { CompanionSheet } from '../../engine/companion.ts'
 import { formatWithDamage, type RangerSheet } from '../../engine/ranger.ts'
+import { slotLabels } from '../../engine/slots.ts'
 import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, STAT_LABELS } from '../../engine/types.ts'
 import type { CompanionRecord, RangerRecord } from '../../storage/rangers.ts'
 import { abilityTags, companionSkillGains, printItemTags, listedCompanionSkills, rangerAbilityRows, rewardLabel } from '../rangers/shared.ts'
+import { SheetTop } from '../SheetTop.tsx'
 import { fmt } from '../util.ts'
 import { Boxes } from './Boxes.tsx'
 
@@ -28,28 +30,33 @@ export function PrintRangerSheet({
   const { stats, baseStats, damage, xp, slots } = sheet
   const { play, build } = record
   const used = new Set(play.usedAbilities)
+  const labels = slotLabels(build.items.map((id) => lib.tables.items.byId.get(id)), slots.total)
   return (
     <div className="print-page print-sheet char-sheet">
-      <Head portrait={record.portrait}>
-        <dt>Ranger</dt>
-        <dd className="cs-name">{build.name}</dd>
-        <dt>Level</dt>
-        <dd className="cs-num">{sheet.level}</dd>
-        <dt>Class</dt>
-        <dd>{sheet.className || '–'}</dd>
-        <dt>XP</dt>
-        <dd className="cs-xp">
-          <span className="cs-num">{xp.xp}</span>
-          {xp.toNextLevel !== undefined && ` · ${xp.toNextLevel} to next level`}
-        </dd>
-      </Head>
-      <StatTable
-        cell={(k) => {
-          const value = k === 'fight' || k === 'shoot' ? formatWithDamage(stats[k], damage[k]) : fmt(stats[k])
-          return { value, base: stats[k] === baseStats[k] ? undefined : fmt(baseStats[k]) }
-        }}
-      />
-      <Health health={stats.health} wounds={play.wounds} />
+      <SheetTop portrait={record.portrait} name={build.name}>
+        <div className="cs-head">
+          <dl className="cs-id">
+            <dt>Ranger</dt>
+            <dd className="cs-name">{build.name}</dd>
+            <dt>Level</dt>
+            <dd className="cs-num">{sheet.level}</dd>
+            <dt>Class</dt>
+            <dd>{sheet.className || '–'}</dd>
+            <dt>XP</dt>
+            <dd className="cs-xp">
+              <span className="cs-num">{xp.xp}</span>
+              {xp.toNextLevel !== undefined && ` · ${xp.toNextLevel} to next level`}
+            </dd>
+          </dl>
+        </div>
+        <StatTable
+          cell={(k) => {
+            const value = k === 'fight' || k === 'shoot' ? formatWithDamage(stats[k], damage[k]) : fmt(stats[k])
+            return { value, base: stats[k] === baseStats[k] ? undefined : fmt(baseStats[k]) }
+          }}
+        />
+        <Health health={stats.health} wounds={play.wounds} />
+      </SheetTop>
       <div className="cs-grid">
         <Section title="Heroic Abilities and Spells" wide={!showTraits}>
           <ul className="cs-rows">
@@ -90,11 +97,11 @@ export function PrintRangerSheet({
       </div>
       <Section title="Items">
         <ol className="print-slots">
-          {Array.from({ length: Math.max(slots.open, build.items.length) }, (_, n) => {
+          {labels.map(({ label }, n) => {
             const item = lib.tables.items.byId.get(build.items[n])
             return (
               <li key={n}>
-                <em>Slot {n + 1}</em>
+                <em>{label}</em>
                 <span>{item?.name ?? (build.items[n] ? 'Unknown item' : '')}</span>
                 {item && <Tags tags={printItemTags(item)} />}
                 {item?.maxUses && <Boxes count={item.maxUses} marked={play.usesSpent[n]} />}
@@ -148,25 +155,29 @@ export function PrintCompanionSheet({
   const gains = companionSkillGains(cs)
   return (
     <div className="print-page print-sheet char-sheet">
-      <Head portrait={c.portrait}>
-        <dt>Name</dt>
-        <dd className="cs-name">{c.name || cs.companion?.name}</dd>
-        <dt>Ranger</dt>
-        <dd>{ranger || '–'}</dd>
-        <dt>Type</dt>
-        <dd>{cs.companion?.name ?? 'Unknown'}</dd>
-      </Head>
-      <StatTable
-        cell={(k) => {
-          const v = cs.stats[k]
-          const listed = cs.companion?.stats[k]
-          return {
-            value: v === null || v === undefined ? '–' : fmt(v),
-            base: v === listed || listed === null || listed === undefined ? undefined : fmt(listed),
-          }
-        }}
-      />
-      {typeof cs.stats.health === 'number' && <Health health={cs.stats.health} wounds={c.wounds} />}
+      <SheetTop portrait={c.portrait} name={c.name || cs.companion?.name || ''}>
+        <div className="cs-head">
+          <dl className="cs-id cs-id-companion">
+            <dt>Name</dt>
+            <dd className="cs-name">{c.name || cs.companion?.name}</dd>
+            <dt>Ranger</dt>
+            <dd>{ranger || '–'}</dd>
+            <dt>Type</dt>
+            <dd>{cs.companion?.name ?? 'Unknown'}</dd>
+          </dl>
+        </div>
+        <StatTable
+          cell={(k) => {
+            const v = cs.stats[k]
+            const listed = cs.companion?.stats[k]
+            return {
+              value: v === null || v === undefined ? '–' : fmt(v),
+              base: v === listed || listed === null || listed === undefined ? undefined : fmt(listed),
+            }
+          }}
+        />
+        {typeof cs.stats.health === 'number' && <Health health={cs.stats.health} wounds={c.wounds} />}
+      </SheetTop>
       <div className="cs-grid">
         {showTraits && (
           <Section title="Traits">
@@ -233,19 +244,6 @@ export function PrintCompanionSheet({
 function choiceLabel(choice: string, lib: Library): string {
   const labels: Record<string, string> = { ...STAT_LABELS, ...SKILL_LABELS }
   return labels[choice] ?? lib.tables.abilities.byId.get(choice)?.name ?? 'Unknown'
-}
-
-function Head({ portrait, children }: { portrait?: string; children: ReactNode }) {
-  return (
-    <div className="cs-head">
-      {portrait && (
-        <span className="portrait">
-          <img src={portrait} alt="" />
-        </span>
-      )}
-      <dl className="cs-id">{children}</dl>
-    </div>
-  )
 }
 
 function StatTable({ cell }: { cell: (k: (typeof STAT_KEYS)[number]) => { value: string; base?: string } }) {

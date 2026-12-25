@@ -6,6 +6,7 @@ import { newCompanion, type CompanionRecord } from '../../storage/rangers.ts'
 import { ConfirmButton, Picker, Stepper, Toggle, Warnings } from '../components.tsx'
 import { fmt } from '../util.ts'
 import { Portrait, PortraitButtons } from '../Portrait.tsx'
+import { SheetTop } from '../SheetTop.tsx'
 import { ThemePicker } from './ThemePicker.tsx'
 import { CompanionAbilities, CompanionGearList, CompanionTraits } from './CompanionParts.tsx'
 import { companionCards } from '../../print/cards.ts'
@@ -82,65 +83,66 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
                   </span>
                 )}
               </summary>
-              <div className="cs-head">
-                {c.portrait && <Portrait src={c.portrait} name={c.name || cs.companion?.name || ''} size={96} />}
-                <dl className="cs-id">
-                  <dt>
-                    <label htmlFor={`companion-name-${n}`}>Name</label>
-                  </dt>
-                  <dd className="cs-name">
-                    <input
-                      id={`companion-name-${n}`}
-                      value={c.name}
-                      placeholder={cs.companion?.name}
-                      onChange={(e) => setCompanion(n, (x) => ({ ...x, name: e.target.value }))}
-                    />
-                  </dd>
-                  <dt>Type</dt>
-                  <dd>{cs.companion?.name ?? 'Unknown'}</dd>
-                </dl>
-              </div>
-              {c.poisoned && <p className="note">{POISON_NOTE}</p>}
-              <table className="cs-stats">
-                <thead>
-                  <tr>
-                    {STAT_KEYS.map((k) => (
-                      <th key={k} scope="col">
-                        {STAT_LABELS[k]}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    {STAT_KEYS.map((k) => {
-                      const v = cs.stats[k]
-                      return (
-                        <td key={k} className={v !== cs.companion?.stats[k] ? 'changed' : undefined}>
-                          <span className="stat-value">{v === null || v === undefined ? '–' : fmt(v)}</span>
-                        </td>
-                      )
-                    })}
-                  </tr>
-                </tbody>
-              </table>
-              {health !== undefined && (
-                <div className="cs-health">
-                  <Stepper
-                    label={<strong>Current health</strong>}
-                    value={health - c.wounds}
-                    min={-99}
-                    max={health}
-                    hint={`of ${fmt(health)}`}
-                    onChange={(v) =>
-                      setCompanion(n, (x) => ({
-                        ...x,
-                        wounds: Math.max(0, health - v),
-                      }))
-                    }
-                  />
+              <SheetTop portrait={c.portrait} name={c.name || cs.companion?.name || ''}>
+                <div className="cs-head">
+                  <dl className="cs-id cs-id-companion">
+                    <dt>
+                      <label htmlFor={`companion-name-${n}`}>Name</label>
+                    </dt>
+                    <dd className="cs-name">
+                      <input
+                        id={`companion-name-${n}`}
+                        value={c.name}
+                        placeholder={cs.companion?.name}
+                        onChange={(e) => setCompanion(n, (x) => ({ ...x, name: e.target.value }))}
+                      />
+                    </dd>
+                    <dt>Type</dt>
+                    <dd>{cs.companion?.name ?? 'Unknown'}</dd>
+                  </dl>
                 </div>
-              )}
+                <table className="cs-stats">
+                  <thead>
+                    <tr>
+                      {STAT_KEYS.map((k) => (
+                        <th key={k} scope="col">
+                          {STAT_LABELS[k]}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      {STAT_KEYS.map((k) => {
+                        const v = cs.stats[k]
+                        return (
+                          <td key={k} className={v !== cs.companion?.stats[k] ? 'changed' : undefined}>
+                            <span className="stat-value">{v === null || v === undefined ? '–' : fmt(v)}</span>
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  </tbody>
+                </table>
+                {health !== undefined && (
+                  <div className="cs-health">
+                    <Stepper
+                      label={<strong>Current health</strong>}
+                      value={health - c.wounds}
+                      min={-99}
+                      max={health}
+                      hint={`of ${fmt(health)}`}
+                      onChange={(v) =>
+                        setCompanion(n, (x) => ({
+                          ...x,
+                          wounds: Math.max(0, health - v),
+                        }))
+                      }
+                    />
+                  </div>
+                )}
+              </SheetTop>
+              {c.poisoned && <p className="note">{POISON_NOTE}</p>}
               <div className="cs-grid">
                 {showTraits && (
                   <CompanionTraits
