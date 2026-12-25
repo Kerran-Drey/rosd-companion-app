@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import { addScenarioToLog, computeEncounter } from '../engine/campaign.ts'
-import { STAT_KEYS, STAT_LABELS } from '../engine/types.ts'
 import type { CampaignState, CurrentScenario, EnemyPortraits } from '../storage/table.ts'
 import { emptyScenario } from '../storage/table.ts'
 import { ConfirmButton, Picker, Stepper, Toggle } from './components.tsx'
 import { byName } from './rangers/shared.ts'
 import type { LibraryState } from './useLibrary.ts'
 import type { RangersState } from './useRangers.ts'
-import { Portrait } from './Portrait.tsx'
-import { enemyCards } from '../print/cards.ts'
+import { GameCard } from './GameCard.tsx'
+import { enemyCard } from '../print/cards.ts'
 import { CardPages } from './print/CardPages.tsx'
 import { PrintButton } from './print/PrintButton.tsx'
 import { fmt } from './util.ts'
@@ -77,44 +76,33 @@ export function ScenarioPage({
           <PrintButton
             label="Print cards to PDF"
             title={`${scenario.title.trim() || 'Scenario'} enemy cards`}
-            render={() => <CardPages cards={enemyCards(result.lines.map((l) => l.enemy), enemyPortraits, scenario.title.trim())} />}
+            render={() => (
+              <CardPages
+                cards={result.lines.flatMap(({ enemy: e }) => (e ? [enemyCard(e, enemyPortraits[e.nameHash], scenario.title.trim())] : []))}
+              />
+            )}
           />
         )}
       </div>
       {scenario.enemies.length === 0 && <p className="muted">No enemies yet. Add the ones on the table to see their stats.</p>}
-      {result.lines.map((l, i) => {
-        const e = l.enemy
-        return (
-          <div key={`${scenario.enemies[i].enemyId}-${i}`} className="card enemy">
-            <div className="row">
-              <span className="enemy-name">
-                {e && enemyPortraits[e.nameHash] && <Portrait src={enemyPortraits[e.nameHash]} name={e.name} size={56} />}
-                <strong>{e?.name ?? 'Unknown enemy'}</strong>
-              </span>
-              <span className="muted">{e?.xp === null || e === undefined ? '' : `${fmt(e.xp)} XP each`}</span>
+      <div className="enemy-cards">
+        {result.lines.map((l, i) => {
+          const e = l.enemy
+          return (
+            <div key={`${scenario.enemies[i].enemyId}-${i}`} className="enemy">
+              {e ? <GameCard card={enemyCard(e, enemyPortraits[e.nameHash])} /> : <strong>Unknown enemy</strong>}
+              <Stepper label="Defeated" value={l.killed} onChange={(v) => setLine(i, v)} hint={l.xp ? `= ${fmt(l.xp)} XP` : undefined} />
+              <button
+                type="button"
+                className="danger"
+                onClick={() => setScenario((s) => ({ ...s, enemies: s.enemies.filter((_, k) => k !== i) }))}
+              >
+                Remove
+              </button>
             </div>
-            {e && (
-              <div className="stats compact">
-                {STAT_KEYS.map((k) => (
-                  <div key={k} className="stat">
-                    <span className="stat-label">{STAT_LABELS[k]}</span>
-                    <span className="stat-value">{e.stats[k] === null ? '–' : fmt(e.stats[k])}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-            {e?.notes && <p className="muted">{e.notes}</p>}
-            <Stepper label="Defeated" value={l.killed} onChange={(v) => setLine(i, v)} hint={l.xp ? `= ${fmt(l.xp)} XP` : undefined} />
-            <button
-              type="button"
-              className="danger"
-              onClick={() => setScenario((s) => ({ ...s, enemies: s.enemies.filter((_, k) => k !== i) }))}
-            >
-              Remove
-            </button>
-          </div>
-        )
-      })}
+          )
+        })}
+      </div>
       {picking ? (
         <div className="card">
           <div className="row">

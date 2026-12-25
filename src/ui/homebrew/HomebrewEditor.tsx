@@ -216,7 +216,7 @@ function EntryForm({ table, draft, onChange, lib }: { table: TableName; draft: C
         <div className="stack">
           {common}
           <Choice label="Kind" value={d.kind} options={ITEM_KINDS} onChange={(kind) => set({ kind })} />
-          <NumField label="Item slot modifier" hint="(+1 opens a slot)" value={d.slotModifier} onChange={(v) => set({ slotModifier: v ?? 0 })} />
+          <NumField label="Item slots it takes" value={1 - d.slotModifier} onChange={(v) => set({ slotModifier: 1 - (v ?? 1) })} />
           <NumField label="Uses" hint="(leave empty if unlimited)" value={d.maxUses} onChange={(v) => set({ maxUses: v && v > 0 ? Math.round(v) : undefined })} />
           <Check label="Utility item" checked={d.utility} onChange={(utility) => set({ utility })} />
           <WorksLike entries={lib.tables.items.all} hooks={d.hooks} onChange={(hooks) => set({ hooks })} />

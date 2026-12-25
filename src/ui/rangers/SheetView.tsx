@@ -1,4 +1,5 @@
-import { POISON_NOTE, formatWithDamage } from '../../engine/ranger.ts'
+import type { Library } from '../../content/library.ts'
+import { POISON_NOTE, formatWithDamage, type RangerSheet } from '../../engine/ranger.ts'
 import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, STAT_LABELS, type StatKey } from '../../engine/types.ts'
 import { Entry, Picker, Stepper, Toggle, Warnings } from '../components.tsx'
 import { fmt } from '../util.ts'
@@ -9,7 +10,13 @@ import { CardPages } from '../print/CardPages.tsx'
 import { PrintButton } from '../print/PrintButton.tsx'
 import { PrintRangerSheet } from '../print/PrintSheets.tsx'
 import { themeStyle } from '../themes.ts'
-import { byName, generalTraitRules, itemTags, rangerAbilityRows, toEntry, type EditorProps } from './shared.ts'
+import { byName, generalTraitRules, printItemTags, rangerAbilityRows, toEntry, type EditorProps } from './shared.ts'
+
+/** Without trait or limitation rules loaded (such as the core book alone) the section has nothing to show. */
+function hasTraitRules(sheet: RangerSheet, lib: Library): boolean {
+  const rulesFor = generalTraitRules(lib)
+  return rulesFor.traits || rulesFor.limitations || sheet.traits.length + sheet.limitations.length > 0
+}
 
 /** The ranger at the table: stats, health, conditions, skills, gear and notes. */
 export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: EditorProps) {
@@ -26,27 +33,13 @@ export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: Ed
   const statValue = (k: StatKey) =>
     k === 'fight' ? formatWithDamage(stats.fight, damage.fight) : k === 'shoot' ? formatWithDamage(stats.shoot, damage.shoot) : fmt(stats[k])
 
-  // Without trait or limitation rules loaded (such as the core book alone) the section has nothing to show.
-  const rulesFor = generalTraitRules(lib)
-  const showTraits = rulesFor.traits || rulesFor.limitations || sheet.traits.length + sheet.limitations.length > 0
+  const showTraits = hasTraitRules(sheet, lib)
   const xp = sheet.xp
   const pct = xp.toNextLevel === undefined ? 100 : Math.round((xp.overflow / (xp.overflow + xp.toNextLevel)) * 100)
   const setCond = (patch: Partial<typeof cond>) => setBuild((b) => ({ ...b, conditions: { ...b.conditions, ...patch } }))
 
   return (
     <div className="char-sheet">
-      <div className="print-bar cs-pad">
-        <PrintButton
-          title={`${record.build.name || 'Ranger'} sheet and cards`}
-          style={themeStyle(record.theme)}
-          render={() => (
-            <>
-              <PrintRangerSheet {...{ record, sheet, lib, showTraits }} />
-              <CardPages cards={rangerCards(sheet, itemTags)} />
-            </>
-          )}
-        />
-      </div>
       <div className="cs-head">
         {record.portrait && <Portrait src={record.portrait} name={record.build.name} size={112} />}
         <dl className="cs-id">
@@ -197,6 +190,25 @@ export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: Ed
       </div>
 
       <Warnings warnings={sheet.warnings.filter((w) => w.code !== 'condition.poisoned')} />
+    </div>
+  )
+}
+
+/** Below the sheet: print it with its cards. */
+export function SheetActions({ record, sheet, lib }: Pick<EditorProps, 'record' | 'sheet' | 'lib'>) {
+  const showTraits = hasTraitRules(sheet, lib)
+  return (
+    <div className="sheet-actions">
+      <PrintButton
+        title={`${record.build.name || 'Ranger'} sheet and cards`}
+        style={themeStyle(record.theme)}
+        render={() => (
+          <>
+            <PrintRangerSheet {...{ record, sheet, lib, showTraits }} />
+            <CardPages cards={rangerCards(sheet, printItemTags)} />
+          </>
+        )}
+      />
     </div>
   )
 }

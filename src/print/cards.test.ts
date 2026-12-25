@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Ability, Enemy, Item } from '../content/schema.ts'
 import type { RangerSheet } from '../engine/ranger.ts'
-import { chunk, enemyCards, healthRows, largestFitting, rangerCards } from './cards.ts'
+import { enemyCard, packCards, rangerCards } from './cards.ts'
 
 const base = (name: string, description?: string) => ({ id: name, name, nameHash: name, description, hooks: [], source: { pack: 't' } })
 const ability = (name: string, isSpell = false): Ability => ({ ...base(name, `${name} text`), isSpell, classOnly: false, rare: false })
@@ -43,27 +43,43 @@ describe('rangerCards', () => {
   })
 })
 
-describe('enemyCards', () => {
-  it('makes one card per known enemy, with its portrait', () => {
-    const cards = enemyCards([enemy('Blob', 5), undefined], { Blob: 'data:x' }, 'The Mill')
-    expect(cards).toHaveLength(1)
-    expect(cards[0]).toMatchObject({ name: 'Blob', kind: 'Small', text: 'Lurks.', portrait: 'data:x', owner: 'The Mill', enemy: { xp: 2 } })
+describe('card colours', () => {
+  it('follow what the card is', () => {
+    const kinds = ['basic', 'herb', 'magicItem', 'magicalEquipment'] as const
+    const cards = rangerCards(
+      sheet({ abilities: [ability('Dash'), ability('Zap', true)], items: kinds.map((kind) => ({ ...item(kind), kind })) }),
+      () => [],
+    )
+    expect(cards.map((c) => c.tone)).toEqual(['heroic', 'spell', 'gear', 'herb', 'magic', 'magic'])
   })
 })
 
-describe('layout helpers', () => {
-  it('fits as many health rows as there is room for, and at least one', () => {
-    expect(healthRows(5, 20, 4)).toBe(4)
-    expect(healthRows(25, 20, 4)).toBe(2)
-    expect(healthRows(200, 20, 4)).toBe(1)
-    expect(healthRows(null, 20, 4)).toBe(0)
+describe('enemyCard', () => {
+  it('holds the stat line, notes and portrait', () => {
+    expect(enemyCard(enemy('Blob', 5), 'data:x', 'The Mill')).toMatchObject({
+      name: 'Blob',
+      kind: 'Small',
+      text: 'Lurks.',
+      portrait: 'data:x',
+      owner: 'The Mill',
+      enemy: { xp: 2 },
+    })
   })
-  it('finds the largest count that fits', () => {
-    expect(largestFitting(100, (n) => n <= 37)).toBe(37)
-    expect(largestFitting(5, () => true)).toBe(5)
-    expect(largestFitting(5, (n) => n === 0)).toBe(0)
+})
+
+describe('packCards', () => {
+  const small = { cols: 1, rows: 1 }
+  it('fills a page of nine, then starts another', () => {
+    const places = packCards(Array(10).fill(small))
+    expect(places[8]).toEqual({ page: 0, col: 2, row: 2 })
+    expect(places[9]).toEqual({ page: 1, col: 0, row: 0 })
   })
-  it('splits cards into pages', () => {
-    expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]])
+  it('lets small cards fill the gap next to wide ones', () => {
+    const wide = { cols: 2, rows: 1 }
+    expect(packCards([wide, wide, small])).toEqual([
+      { page: 0, col: 0, row: 0 },
+      { page: 0, col: 0, row: 1 },
+      { page: 0, col: 2, row: 0 },
+    ])
   })
 })

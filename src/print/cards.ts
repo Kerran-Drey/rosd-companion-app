@@ -1,10 +1,26 @@
 import type { Library } from '../content/library.ts'
-import type { Ability, Enemy, Item } from '../content/schema.ts'
+import type { Ability, Enemy, Item, ItemKind } from '../content/schema.ts'
 import type { CompanionSheet } from '../engine/companion.ts'
 import type { RangerSheet } from '../engine/ranger.ts'
 
+/** What a card is about, which sets its colour. */
+export type CardTone = 'heroic' | 'spell' | 'gear' | 'herb' | 'magic' | 'enemy'
+
+/** Potions share the herbs' colour, as both are used up; the rare items of a supplement count as plain gear. */
+const ITEM_TONES: Record<ItemKind, CardTone> = {
+  basic: 'gear',
+  rare: 'gear',
+  herb: 'herb',
+  potion: 'herb',
+  magicalEquipment: 'magic',
+  magicItem: 'magic',
+  magicWeapon: 'magic',
+  scroll: 'magic',
+}
+
 /** One cut-out card, before it is laid out. All text comes from the player's own content. */
 export interface PrintCard {
+  tone: CardTone
   /** What it is, shown under the name, such as "Spell". */
   kind: string
   name: string
@@ -34,7 +50,7 @@ interface AbilityRow {
 function abilityCards(rows: AbilityRow[], owner: string): PrintCard[] {
   return rows.flatMap(({ name, description, ability }) => {
     const text = ability?.description ?? description
-    return text ? [{ kind: abilityKind(ability), name, text, owner }] : []
+    return text ? [{ tone: ability?.isSpell ? 'spell' : 'heroic', kind: abilityKind(ability), name, text, owner }] : []
   })
 }
 
@@ -46,7 +62,7 @@ function gearCards(items: (Item | undefined)[], tags: (i: Item) => string[], own
     const key = item.maxUses ? `${item.id}#${n}` : item.id
     const same = cards.get(key)
     if (same) same.count = (same.count ?? 1) + 1
-    else cards.set(key, { kind: 'Gear', name: item.name, text: item.description, tags: tags(item), owner, uses: item.maxUses })
+    else cards.set(key, { tone: ITEM_TONES[item.kind], kind: 'Gear', name: item.name, text: item.description, tags: tags(item), owner, uses: item.maxUses })
   })
   return [...cards.values()]
 }
@@ -63,46 +79,48 @@ export function companionCards(sheet: CompanionSheet, lib: Library, tags: (i: It
   return [...abilityCards(sheet.abilities, owner), ...gearCards(items, tags, owner)]
 }
 
-/** One card per enemy type in the scenario. Enemies missing from the library are left out. */
-export function enemyCards(
-  enemies: (Enemy | undefined)[],
-  portraits: Record<string, string>,
-  scenarioTitle: string,
-): PrintCard[] {
-  return enemies.flatMap((e) =>
-    e
-      ? [
-          {
-            kind: e.notes ?? '',
-            name: e.name,
-            text: e.description ?? '',
-            owner: scenarioTitle || undefined,
-            portrait: portraits[e.nameHash],
-            enemy: { stats: e.stats, xp: e.xp },
-          },
-        ]
-      : [],
-  )
-}
-
-/** How many figures' health one enemy card can track, given the boxes that fit in a row. */
-export function healthRows(health: number | null, perRow: number, maxRows: number): number {
-  if (!health || health < 1) return 0
-  return Math.max(1, Math.min(4, Math.floor(maxRows / Math.ceil(health / perRow))))
-}
-
-export function chunk<T>(xs: T[], size: number): T[][] {
-  return Array.from({ length: Math.ceil(xs.length / size) }, (_, n) => xs.slice(n * size, (n + 1) * size))
-}
-
-/** The largest n in [0, max] for which fits(n) holds, when fits holds up to some point and not after. */
-export function largestFitting(max: number, fits: (n: number) => boolean): number {
-  let lo = 0
-  let hi = max
-  while (lo < hi) {
-    const mid = Math.ceil((lo + hi) / 2)
-    if (fits(mid)) lo = mid
-    else hi = mid - 1
+/** An enemy type's card, on screen and on paper. */
+export function enemyCard(e: Enemy, portrait?: string, scenarioTitle?: string): PrintCard {
+  return {
+    tone: 'enemy',
+    kind: e.notes ?? '',
+    name: e.name,
+    text: e.description ?? '',
+    owner: scenarioTitle || undefined,
+    portrait,
+    enemy: { stats: e.stats, xp: e.xp },
   }
-  return lo
+}
+
+/** A card's size in playing cards. */
+export interface CardSpan {
+  cols: number
+  rows: number
+}
+
+export interface CardPlace {
+  page: number
+  col: number
+  row: number
+}
+
+/** Cards along each side of a page. */
+export const PAGE_SIDE = 3
+
+/** Put each card in the first free place it fits, page by page, so small cards fill the gaps large ones leave. */
+export function packCards(spans: CardSpan[]): CardPlace[] {
+  const pages: boolean[][] = []
+  return spans.map(({ cols, rows }) => {
+    for (let page = 0; ; page++) {
+      const taken = (pages[page] ??= Array<boolean>(PAGE_SIDE * PAGE_SIDE).fill(false))
+      for (let row = 0; row + rows <= PAGE_SIDE; row++) {
+        for (let col = 0; col + cols <= PAGE_SIDE; col++) {
+          const cells = Array.from({ length: cols * rows }, (_, n) => (row + Math.floor(n / cols)) * PAGE_SIDE + col + (n % cols))
+          if (cells.some((c) => taken[c])) continue
+          for (const c of cells) taken[c] = true
+          return { page, col, row }
+        }
+      }
+    }
+  })
 }

@@ -4,7 +4,7 @@ import type { CompanionSheet } from '../../engine/companion.ts'
 import { formatWithDamage, type RangerSheet } from '../../engine/ranger.ts'
 import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, STAT_LABELS } from '../../engine/types.ts'
 import type { CompanionRecord, RangerRecord } from '../../storage/rangers.ts'
-import { abilityTags, companionSkillGains, itemTags, listedCompanionSkills, rangerAbilityRows, rewardLabel } from '../rangers/shared.ts'
+import { abilityTags, companionSkillGains, printItemTags, listedCompanionSkills, rangerAbilityRows, rewardLabel } from '../rangers/shared.ts'
 import { fmt } from '../util.ts'
 import { Boxes } from './Boxes.tsx'
 
@@ -96,7 +96,7 @@ export function PrintRangerSheet({
               <li key={n}>
                 <em>Slot {n + 1}</em>
                 <span>{item?.name ?? (build.items[n] ? 'Unknown item' : '')}</span>
-                {item && <Tags tags={itemTags(item)} />}
+                {item && <Tags tags={printItemTags(item)} />}
                 {item?.maxUses && <Boxes count={item.maxUses} marked={play.usesSpent[n]} />}
               </li>
             )
@@ -204,7 +204,7 @@ export function PrintCompanionSheet({
             return (
               <li key={n}>
                 <span>{item?.name ?? g.name}</span>
-                {item && <Tags tags={itemTags(item)} />}
+                {item && <Tags tags={printItemTags(item)} />}
                 {item?.maxUses && <Boxes count={item.maxUses} marked={c.usesSpent[n]} />}
               </li>
             )

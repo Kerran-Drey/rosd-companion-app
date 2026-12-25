@@ -37,11 +37,21 @@ export function abilityTags(a: Ability): string[] {
   return tags
 }
 
+/** The slots an item takes, when that is not the usual one. One that also makes room for others shows what it adds. */
+function slotTag(i: Item): string[] {
+  const taken = 1 - i.slotModifier
+  if (taken === 1) return []
+  return [taken < 0 ? `adds ${-taken} slot${taken === -1 ? '' : 's'}` : `${taken} slots`]
+}
+
+/** Tags for a printed sheet or card, without the item slots. */
+export const printItemTags = (i: Item): string[] => itemTags({ ...i, slotModifier: 0 })
+
 export function itemTags(i: Item): string[] {
   const tags: string[] = []
   if (i.kind !== 'basic') tags.push(ITEM_KIND_LABELS[i.kind])
   if (i.utility) tags.push('utility')
-  if (i.slotModifier) tags.push(`${i.slotModifier > 0 ? '+' : ''}${i.slotModifier} slot`)
+  tags.push(...slotTag(i))
   if (i.maxUses) tags.push(`${i.maxUses} use${i.maxUses === 1 ? '' : 's'}`)
   return tags
 }

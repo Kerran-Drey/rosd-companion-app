@@ -14,6 +14,55 @@ async function toSmallDataUrl(file: File): Promise<string> {
   return canvas.toDataURL('image/jpeg', 0.82)
 }
 
+/** The hidden file input behind a portrait or a portrait button. */
+function PortraitInput({
+  src,
+  onChange,
+  onError,
+}: {
+  src: string | undefined
+  onChange: (src: string) => void
+  onError: (error: string | undefined) => void
+}) {
+  return (
+    <input
+      type="file"
+      accept="image/*"
+      aria-label={src ? 'Change portrait' : 'Add portrait'}
+      onChange={async (e) => {
+        const f = e.target.files?.[0]
+        e.target.value = ''
+        if (!f) return
+        try {
+          onChange(await toSmallDataUrl(f))
+          onError(undefined)
+        } catch {
+          onError('That picture could not be read.')
+        }
+      }}
+    />
+  )
+}
+
+/** Buttons to add, change and remove a portrait, for places that show no placeholder. */
+export function PortraitButtons({ src, onChange }: { src: string | undefined; onChange: (src: string | undefined) => void }) {
+  const [error, setError] = useState<string>()
+  return (
+    <>
+      <label className="file">
+        <span>{src ? 'Change portrait' : 'Add portrait'}</span>
+        <PortraitInput src={src} onChange={onChange} onError={setError} />
+      </label>
+      {src && (
+        <button type="button" onClick={() => onChange(undefined)}>
+          Remove portrait
+        </button>
+      )}
+      {error && <span className="over">{error}</span>}
+    </>
+  )
+}
+
 /** A round portrait; tap to pick a picture from the phone's gallery or camera. */
 export function Portrait({
   src,
@@ -44,22 +93,7 @@ export function Portrait({
     <span className="portrait-edit">
       <label className="portrait" style={{ width: size, height: size }} title={src ? 'Change portrait' : 'Add portrait'}>
         {face}
-        <input
-          type="file"
-          accept="image/*"
-          aria-label={src ? 'Change portrait' : 'Add portrait'}
-          onChange={async (e) => {
-            const f = e.target.files?.[0]
-            e.target.value = ''
-            if (!f) return
-            try {
-              onChange(await toSmallDataUrl(f))
-              setError(undefined)
-            } catch {
-              setError('That picture could not be read.')
-            }
-          }}
-        />
+        <PortraitInput src={src} onChange={onChange} onError={setError} />
         {!src && <span className="portrait-add">+</span>}
       </label>
       {src && (

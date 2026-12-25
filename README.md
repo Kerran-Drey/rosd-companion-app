@@ -94,8 +94,9 @@ optionally, to every ranger), and another clears the scenario. The
 
 **Print to PDF** on the ranger sheet and on each companion prints the sheet in
 its wide layout, with boxes to tick, followed by cut-out cards (63 × 88 mm,
-nine to a page on A4 and US Letter) for abilities, spells and gear. **Print
+nine to a page on A4 and US Letter) for abilities, spells and gear, coloured by kind. **Print
 cards to PDF** in the Scenario tab does the same for the scenario's enemies.
+A text is never split over cards: it is set smaller, or on a wider card.
 The buttons open the device's print dialog, where the player picks "Save as
 PDF" or a printer (`src/print`, `src/ui/print`).
 

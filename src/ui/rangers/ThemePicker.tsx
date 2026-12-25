@@ -1,6 +1,6 @@
 import { THEMES, themeById } from '../themes.ts'
 
-/** Swatches for the ranger's colour scheme. */
+/** Swatches for a sheet's colour scheme. */
 export function ThemePicker({ value, onChange }: { value: string | undefined; onChange: (id: string) => void }) {
   const current = themeById(value).id
   return (

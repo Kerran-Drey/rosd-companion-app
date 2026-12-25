@@ -23,10 +23,9 @@
 }
 .print-page { break-after: page; }
 .print-page:last-child { break-after: auto; }
-.print-bar { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 
 .boxes { display: inline-flex; flex-wrap: wrap; gap: 1mm; }
-.boxes i { width: 3.4mm; height: 3.4mm; border: 0.3mm solid var(--ink); border-radius: 0.5mm; background: #fff; }
+.boxes i { width: 3.4mm; height: 3.4mm; border: 0.3mm solid var(--band); border-radius: 0.5mm; background: #fff; }
 .boxes i.marked { background: var(--band); border-color: var(--band); }
 
 /* --- Sheets: the wide-screen layout, whatever the paper or phone width ---- */
@@ -61,25 +60,22 @@
 .print-progression { columns: 3; padding: 1mm 2mm !important; }
 .print-progression li { display: flex; gap: 1.5mm; align-items: center; padding: 0.8mm 0; break-inside: avoid; }
 
-/* --- Cards: 63 × 88 mm, nine to a page on A4 and US Letter --------------- */
+/* --- Cards: 63 × 88 mm, nine to a page on A4 and US Letter. Long text gets a card of several sizes. --- */
 .print-cards { display: grid; grid-template-columns: repeat(3, 63mm); grid-auto-rows: 88mm; justify-content: center; padding-top: 7mm; }
-.print-card {
-  width: 63mm; height: 88mm; display: flex; flex-direction: column; overflow: hidden; padding: 2.5mm;
+.print-root .game-card {
+  overflow: hidden; padding: 2.5mm; border: 0; border-radius: 0; font-size: 7pt; break-inside: avoid;
   /* Neighbours' outlines overlap, so one cut serves two cards. */
-  outline: 0.2mm dashed #888; outline-offset: -0.1mm; background: #fff; break-inside: avoid;
+  outline: 0.2mm dashed #888; outline-offset: -0.1mm;
 }
-.print-card header { display: flex; align-items: center; justify-content: flex-start; gap: 2mm; flex: none; padding: 1.2mm 2mm; border: 0; background: var(--band); color: #fff; border-radius: 1mm 1mm 0 0; }
-.print-card header img { width: 13mm; height: 13mm; border-radius: 50%; object-fit: cover; border: 0.4mm solid #fff; }
-.print-card h3 { margin: 0; font: 700 10.5pt/1.2 'Playfair Display', Georgia, serif; overflow-wrap: anywhere; min-width: 0; }
-.print-card .cs-stats th { font-size: 5.8pt; padding: 0.3mm 0; }
-.print-card .cs-stats td { font-size: 10pt; font-weight: 700; padding: 0.4mm 0; }
-.print-card p { margin: 0; }
-.pc-kind { flex: none; font-size: 6.8pt; font-style: italic; color: var(--muted); padding: 1mm 0; }
-.pc-text { flex: 1; min-height: 0; overflow: hidden; line-height: 1.38; white-space: pre-line; }
-.pc-track { flex: none; display: flex; align-items: center; gap: 1.5mm; font-size: 7pt; padding-top: 1.2mm; }
-.pc-track .boxes { gap: 0.7mm; }
-.pc-health { display: grid; gap: 1mm; }
-.pc-health > span:first-child { font-size: 5.5pt; line-height: 1; color: var(--muted); }
-.pc-health .boxes { display: grid; grid-template-columns: repeat(20, 1fr); gap: 0.5mm; }
-.pc-health .boxes i { width: auto; height: auto; aspect-ratio: 1; }
-.print-card footer { flex: none; display: flex; justify-content: space-between; gap: 2mm; margin: 1.2mm 0 0; padding-top: 0.6mm; border-top: 0.2mm solid var(--line); font-size: 6pt; color: var(--muted); min-height: 3.4mm; }
+.print-root .game-card h3 { padding: 1.2mm 2mm; border-radius: 1mm 1mm 0 0; font-size: 10.5pt; }
+.print-root .game-card .cs-stats th { font-size: 5.8pt; padding: 0.3mm 0; }
+.print-root .game-card .cs-stats td { font-size: 10pt; padding: 0.4mm 0; }
+.print-root .gc-kind { font-size: 6.8pt; padding: 1mm 0; }
+.print-root .gc-body { overflow: hidden; line-height: 1.38; }
+.print-root .gc-body img { width: 17mm; height: 17mm; margin: 0.6mm 2mm 0.6mm 0; border-radius: 1mm; }
+.print-root .large-art .gc-body img { float: none; display: block; width: 32mm; height: 32mm; margin: 0.6mm auto 1.6mm; }
+.print-root .cols-2 .gc-body { columns: 2; column-gap: 4mm; column-fill: auto; }
+.print-root .cols-3 .gc-body { columns: 3; column-gap: 4mm; column-fill: auto; }
+.print-root .gc-uses { font-size: 7pt; gap: 1.5mm; padding-top: 1.2mm; }
+.print-root .gc-uses .boxes i { border-color: var(--ink); }
+.print-root .gc-foot { margin-top: 1.2mm; padding-top: 0.6mm; border-top-width: 0.2mm; font-size: 6pt; min-height: 3.4mm; }
