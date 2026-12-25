@@ -1,29 +1,27 @@
 import { useState } from 'react'
 import { companionBudget, computeCompanion, needsChoice } from '../../engine/companion.ts'
 import { POISON_NOTE } from '../../engine/ranger.ts'
-import type { CompanionProgressionRow } from '../../engine/rules.ts'
 import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, STAT_LABELS } from '../../engine/types.ts'
 import { newCompanion, type CompanionRecord } from '../../storage/rangers.ts'
 import { ConfirmButton, Picker, Stepper, Toggle, Warnings } from '../components.tsx'
 import { fmt } from '../util.ts'
 import { Portrait } from '../Portrait.tsx'
 import { CompanionAbilities, CompanionGearList, CompanionTraits } from './CompanionParts.tsx'
-import { byName, generalTraitRules, toEntry, type EditorProps } from './shared.ts'
-
-/** A progression reward in the app's own words, built from the rules table's numbers. */
-function rewardLabel(row: CompanionProgressionRow): string {
-  const plus = `+${fmt(row.amount)}`
-  switch (row.reward) {
-    case 'fightOrShoot':
-      return `${plus} Fight or Shoot`
-    case 'skill':
-      return `${plus} to one skill${row.max === undefined ? '' : ` (up to +${fmt(row.max)})`}`
-    case 'heroicAbility':
-      return 'One heroic ability'
-    default:
-      return `${plus} ${STAT_LABELS[row.reward]}`
-  }
-}
+import { companionCards } from '../../print/cards.ts'
+import { CardPages } from '../print/CardPages.tsx'
+import { PrintButton } from '../print/PrintButton.tsx'
+import { PrintCompanionSheet } from '../print/PrintSheets.tsx'
+import { themeStyle } from '../themes.ts'
+import {
+  byName,
+  companionSkillGains,
+  generalTraitRules,
+  itemTags,
+  listedCompanionSkills,
+  rewardLabel,
+  toEntry,
+  type EditorProps,
+} from './shared.ts'
 
 /** The ranger's companions, their stat lines and the recruitment budget. */
 export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex }: EditorProps & { openIndex?: number }) {
@@ -59,15 +57,8 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
       {sheets.map((cs, n) => {
         const c = record.companions[n]
         const health = typeof cs.stats.health === 'number' ? cs.stats.health : undefined
-        const listedSkills = (cs.companion?.traitsAndSkills ?? '')
-          .split(/[,;\n]/)
-          .map((x) => x.trim())
-          .filter((x) => /[+-]\s*\d+\s*$/.test(x))
-        const skillGains = cs.progression.steps
-          .filter((x) => x.reached && x.row.reward === 'skill' && x.choice)
-          .map((x) => x.choice as (typeof SKILL_KEYS)[number])
-          .filter((k, i, all) => all.indexOf(k) === i)
-          .map((k) => `${SKILL_LABELS[k]} +${fmt(cs.skills[k] ?? 0)}`)
+        const listedSkills = listedCompanionSkills(cs)
+        const skillGains = companionSkillGains(cs)
         const setChoice = (points: number, v: string) =>
           setCompanion(n, (x) => {
             const choices = { ...x.progressionChoices }
@@ -88,6 +79,18 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
                 </span>
               )}
             </summary>
+            <div className="print-bar cs-pad">
+              <PrintButton
+                title={`${c.name || cs.companion?.name || 'Companion'} sheet and cards`}
+                style={themeStyle(record.theme)}
+                render={() => (
+                  <>
+                    <PrintCompanionSheet companion={c} sheet={cs} ranger={record.build.name} {...{ lib, showTraits }} />
+                    <CardPages cards={companionCards(cs, lib, itemTags)} />
+                  </>
+                )}
+              />
+            </div>
             <div className="cs-head">
               <Portrait
                 src={c.portrait}
