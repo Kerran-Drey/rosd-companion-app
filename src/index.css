@@ -296,7 +296,6 @@ form h4 { margin: 12px 0 0; }
   font-family: 'Playfair Display', Georgia, serif; font-weight: 700; font-size: 0.95rem; letter-spacing: 0.01em;
 }
 .cs-head { display: flex; gap: 12px; align-items: center; padding: 8px; background: var(--band); color: #fff; }
-.cs-head .portrait-edit .link { color: #fff; }
 .cs-id { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; margin: 0; align-items: center; }
 .cs-id dt { font-family: 'Playfair Display', Georgia, serif; font-weight: 700; font-size: 0.85rem; }
 .cs-id dd { margin: 0; background: var(--card); color: var(--ink); padding: 2px 8px; min-width: 0; overflow-wrap: anywhere; }
@@ -342,7 +341,6 @@ form h4 { margin: 12px 0 0; }
   font-family: 'Playfair Display', Georgia, serif; font-weight: 700; font-size: 0.95rem; letter-spacing: 0.01em;
 }
 .cs-head { display: flex; gap: 12px; align-items: center; padding: 8px; background: var(--band); color: #fff; }
-.cs-head .portrait-edit .link { color: #fff; }
 .cs-id { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; margin: 0; align-items: center; }
 .cs-id dt { font-family: 'Playfair Display', Georgia, serif; font-weight: 700; font-size: 0.85rem; }
 .cs-id dd { margin: 0; background: var(--card); color: var(--ink); padding: 2px 8px; min-width: 0; overflow-wrap: anywhere; }
@@ -403,8 +401,59 @@ form h4 { margin: 12px 0 0; }
 .progression .cs-band span { font-weight: 400; }
 @media (min-width: 640px) { .cs-sec.cs-wide { grid-column: span 2; } }
 .portrait-field { display: flex; gap: 12px; align-items: center; }
-.enemy-name { display: inline-flex; align-items: center; gap: 10px; }
 .enemy-portraits { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .enemy-portraits li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
-.cs-head .portrait-edit { flex-direction: column; gap: 2px; flex: none; }
 .portrait-field .portrait-edit { flex-direction: column; gap: 2px; flex: none; }
+
+/* Checkboxes in the sheet's own colour, also when empty. */
+.char-sheet input[type='checkbox'] {
+  appearance: none; flex: none; display: inline-grid; place-content: center; margin: 0; padding: 0; cursor: pointer;
+  border: 2px solid var(--accent); border-radius: 4px; background: var(--card);
+}
+.char-sheet input[type='checkbox']:checked { background: var(--accent); }
+.char-sheet input[type='checkbox']:checked::before {
+  content: ''; width: 6px; height: 11px; margin-top: -3px; border: solid var(--card); border-width: 0 3px 3px 0; transform: rotate(45deg);
+}
+.char-sheet input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.char-sheet .pip.spent { border-color: var(--accent); }
+
+.sheet-actions { display: flex; flex-wrap: wrap; align-items: start; gap: 8px; margin: 0 0 12px; background: none; }
+.sheet-actions .file { position: relative; }
+.sheet-actions .file span { display: inline-flex; align-items: center; min-height: 40px; }
+.sheet-actions details { margin: 0; padding: 7px 12px; }
+.sheet-actions details[open] { flex-basis: 100%; }
+.sheet-actions summary { font-weight: 400; }
+.companion:not([open]) + .sheet-actions { display: none; }
+.progression-table { margin: 8px 0 0; }
+
+/* --- Cards: the same on screen and on paper (see ui/print/print.css) ------ */
+.game-card {
+  --tone: var(--theme-accent-light, #2f5d46); --tone-ink: #fff; --band: var(--tone);
+  display: flex; flex-direction: column; padding: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  font-family: 'Merriweather', Georgia, 'Times New Roman', serif; font-size: 0.85rem;
+}
+.tone-heroic { --tone: #2f6b46; }
+.tone-spell { --tone: #2b5797; }
+.tone-gear { --tone: #dcdedf; --tone-ink: #1d221f; }
+.tone-herb { --tone: #c3e3b4; --tone-ink: #1d221f; }
+.tone-magic { --tone: #f3d164; --tone-ink: #1d221f; }
+.game-card h3 {
+  flex: none; margin: 0; padding: 6px 10px; border-radius: 4px 4px 0 0; background: var(--tone); color: var(--tone-ink);
+  font: 700 1.1rem/1.2 'Playfair Display', Georgia, serif; overflow-wrap: anywhere;
+}
+.game-card .cs-stats { flex: none; }
+.game-card .cs-stats th { font-size: 0.68rem; padding: 1px 0; }
+.game-card .cs-stats td { font-size: 1.1rem; font-weight: 700; padding: 2px 0; }
+.game-card p { margin: 0; }
+.gc-kind { flex: none; padding: 6px 0; font-size: 0.92em; font-style: italic; color: var(--muted); }
+.gc-body { flex: 1; min-height: 0; line-height: 1.45; }
+.gc-body p { white-space: pre-line; }
+.gc-body img { float: left; width: 88px; height: 88px; margin: 3px 10px 4px 0; border-radius: 6px; object-fit: cover; }
+.gc-uses { flex: none; display: flex; align-items: center; gap: 6px; padding-top: 6px; }
+.gc-foot { flex: none; display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; padding-top: 3px; border-top: 1px solid var(--line); font-size: 0.85em; color: var(--muted); }
+.enemy-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; }
+.enemy { display: flex; flex-direction: column; gap: 4px; }
+.enemy .game-card { flex: 1; }
+.game-card .cs-stats + .gc-body { margin-top: 6px; }
+/* The summary already says it. */
+.sheet-actions legend { display: none; }

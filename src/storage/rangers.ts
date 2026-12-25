@@ -88,6 +88,8 @@ export const companionStateSchema = z.object({
   wounds: z.number().int().min(0).default(0),
   /** A small picture as a data URL, chosen by the player. */
   portrait: z.string().optional(),
+  /** Colour scheme id; the ranger's when missing. */
+  theme: z.string().optional(),
 })
 
 export const playStateSchema = z.object({

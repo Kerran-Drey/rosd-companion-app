@@ -10,7 +10,7 @@ import type { RangersState } from '../useRangers.ts'
 import { Builder } from './Builder.tsx'
 import { CompanionsView } from './CompanionsView.tsx'
 import { LevelsView } from './LevelsView.tsx'
-import { SheetView } from './SheetView.tsx'
+import { SheetActions, SheetView } from './SheetView.tsx'
 import type { EditorProps } from './shared.ts'
 import { Portrait } from '../Portrait.tsx'
 import { themeStyle } from '../themes.ts'
@@ -136,7 +136,7 @@ export function RangersPage({ library, rangers }: { library: LibraryState; range
                 const health = typeof cs.stats.health === 'number' ? cs.stats.health : undefined
                 const name = c.name || cs.companion?.name || 'Companion'
                 return (
-                  <li key={`${r.id}-${n}`} className="ranger-card themed" style={themeStyle(r.theme)}>
+                  <li key={`${r.id}-${n}`} className="ranger-card themed" style={themeStyle(c.theme ?? r.theme)}>
                     <button
                       type="button"
                       className="ranger-open"
@@ -220,7 +220,12 @@ function RangerEditor({
           </button>
         ))}
       </nav>
-      {view === 'sheet' && <SheetView {...props} />}
+      {view === 'sheet' && (
+        <>
+          <SheetView {...props} />
+          <SheetActions {...props} />
+        </>
+      )}
       {view === 'build' && <Builder {...props} />}
       {view === 'levels' && <LevelsView {...props} />}
       {view === 'companions' && <CompanionsView {...props} openIndex={openCompanion} />}

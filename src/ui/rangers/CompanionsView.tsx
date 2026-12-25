@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { companionBudget, computeCompanion, needsChoice } from '../../engine/companion.ts'
 import { POISON_NOTE } from '../../engine/ranger.ts'
 import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, STAT_LABELS } from '../../engine/types.ts'
 import { newCompanion, type CompanionRecord } from '../../storage/rangers.ts'
 import { ConfirmButton, Picker, Stepper, Toggle, Warnings } from '../components.tsx'
 import { fmt } from '../util.ts'
-import { Portrait } from '../Portrait.tsx'
+import { Portrait, PortraitButtons } from '../Portrait.tsx'
+import { ThemePicker } from './ThemePicker.tsx'
 import { CompanionAbilities, CompanionGearList, CompanionTraits } from './CompanionParts.tsx'
 import { companionCards } from '../../print/cards.ts'
 import { CardPages } from '../print/CardPages.tsx'
@@ -16,8 +17,8 @@ import {
   byName,
   companionSkillGains,
   generalTraitRules,
-  itemTags,
   listedCompanionSkills,
+  printItemTags,
   rewardLabel,
   toEntry,
   type EditorProps,
@@ -57,6 +58,7 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
       {sheets.map((cs, n) => {
         const c = record.companions[n]
         const health = typeof cs.stats.health === 'number' ? cs.stats.health : undefined
+        const theme = themeStyle(c.theme ?? record.theme)
         const listedSkills = listedCompanionSkills(cs)
         const skillGains = companionSkillGains(cs)
         const setChoice = (points: number, v: string) =>
@@ -67,294 +69,299 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
             return { ...x, progressionChoices: choices }
           })
         return (
-          <details key={n} className="companion char-sheet" open={record.companions.length === 1 || n === openIndex}>
-            <summary className="companion-summary">
-              <Portrait src={c.portrait} name={c.name || cs.companion?.name || ''} size={40} />
-              {c.name || cs.companion?.name || 'Companion'}
-              {c.name && cs.companion && <span className="cs-summary-sub"> · {cs.companion.name}</span>}
-              {health !== undefined && (
-                <span className="cs-summary-sub">
-                  {' '}
-                  · Health {health - c.wounds}/{health}
-                </span>
-              )}
-            </summary>
-            <div className="print-bar cs-pad">
-              <PrintButton
-                title={`${c.name || cs.companion?.name || 'Companion'} sheet and cards`}
-                style={themeStyle(record.theme)}
-                render={() => (
-                  <>
-                    <PrintCompanionSheet companion={c} sheet={cs} ranger={record.build.name} {...{ lib, showTraits }} />
-                    <CardPages cards={companionCards(cs, lib, itemTags)} />
-                  </>
+          <Fragment key={n}>
+            <details className="companion char-sheet themed" style={theme} open={record.companions.length === 1 || n === openIndex}>
+              <summary className="companion-summary">
+                {c.portrait && <Portrait src={c.portrait} name={c.name || cs.companion?.name || ''} size={40} />}
+                {c.name || cs.companion?.name || 'Companion'}
+                {c.name && cs.companion && <span className="cs-summary-sub"> · {cs.companion.name}</span>}
+                {health !== undefined && (
+                  <span className="cs-summary-sub">
+                    {' '}
+                    · Health {health - c.wounds}/{health}
+                  </span>
                 )}
-              />
-            </div>
-            <div className="cs-head">
-              <Portrait
-                src={c.portrait}
-                name={c.name || cs.companion?.name || ''}
-                onChange={(portrait) => setCompanion(n, (x) => ({ ...x, portrait }))}
-                size={96}
-              />
-              <dl className="cs-id">
-                <dt>
-                  <label htmlFor={`companion-name-${n}`}>Name</label>
-                </dt>
-                <dd className="cs-name">
-                  <input
-                    id={`companion-name-${n}`}
-                    value={c.name}
-                    placeholder={cs.companion?.name}
-                    onChange={(e) => setCompanion(n, (x) => ({ ...x, name: e.target.value }))}
+              </summary>
+              <div className="cs-head">
+                {c.portrait && <Portrait src={c.portrait} name={c.name || cs.companion?.name || ''} size={96} />}
+                <dl className="cs-id">
+                  <dt>
+                    <label htmlFor={`companion-name-${n}`}>Name</label>
+                  </dt>
+                  <dd className="cs-name">
+                    <input
+                      id={`companion-name-${n}`}
+                      value={c.name}
+                      placeholder={cs.companion?.name}
+                      onChange={(e) => setCompanion(n, (x) => ({ ...x, name: e.target.value }))}
+                    />
+                  </dd>
+                  <dt>Type</dt>
+                  <dd>{cs.companion?.name ?? 'Unknown'}</dd>
+                </dl>
+              </div>
+              {c.poisoned && <p className="note">{POISON_NOTE}</p>}
+              <table className="cs-stats">
+                <thead>
+                  <tr>
+                    {STAT_KEYS.map((k) => (
+                      <th key={k} scope="col">
+                        {STAT_LABELS[k]}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    {STAT_KEYS.map((k) => {
+                      const v = cs.stats[k]
+                      return (
+                        <td key={k} className={v !== cs.companion?.stats[k] ? 'changed' : undefined}>
+                          <span className="stat-value">{v === null || v === undefined ? '–' : fmt(v)}</span>
+                        </td>
+                      )
+                    })}
+                  </tr>
+                </tbody>
+              </table>
+              {health !== undefined && (
+                <div className="cs-health">
+                  <Stepper
+                    label={<strong>Current health</strong>}
+                    value={health - c.wounds}
+                    min={-99}
+                    max={health}
+                    hint={`of ${fmt(health)}`}
+                    onChange={(v) =>
+                      setCompanion(n, (x) => ({
+                        ...x,
+                        wounds: Math.max(0, health - v),
+                      }))
+                    }
                   />
-                </dd>
-                <dt>Type</dt>
-                <dd>{cs.companion?.name ?? 'Unknown'}</dd>
-              </dl>
-            </div>
-            {c.poisoned && <p className="note">{POISON_NOTE}</p>}
-            <table className="cs-stats">
-              <thead>
-                <tr>
-                  {STAT_KEYS.map((k) => (
-                    <th key={k} scope="col">
-                      {STAT_LABELS[k]}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  {STAT_KEYS.map((k) => {
-                    const v = cs.stats[k]
-                    return (
-                      <td key={k} className={v !== cs.companion?.stats[k] ? 'changed' : undefined}>
-                        <span className="stat-value">{v === null || v === undefined ? '–' : fmt(v)}</span>
-                      </td>
-                    )
-                  })}
-                </tr>
-              </tbody>
-            </table>
-            {health !== undefined && (
-              <div className="cs-health">
-                <Stepper
-                  label={<strong>Current health</strong>}
-                  value={health - c.wounds}
-                  min={-99}
-                  max={health}
-                  hint={`of ${fmt(health)}`}
-                  onChange={(v) =>
+                </div>
+              )}
+              <div className="cs-grid">
+                {showTraits && (
+                  <CompanionTraits
+                    traits={cs.traits}
+                    list={cs.traitList}
+                    lib={lib}
+                    onChange={(traits) => setCompanion(n, (x) => ({ ...x, traits }))}
+                  />
+                )}
+                <CompanionAbilities
+                  wide={!showTraits}
+                  abilities={cs.abilities}
+                  notes={cs.spellNotes}
+                  used={c.usedAbilities}
+                  lib={lib}
+                  onUsed={(usedAbilities) => setCompanion(n, (x) => ({ ...x, usedAbilities }))}
+                  onAdd={(id) =>
                     setCompanion(n, (x) => ({
                       ...x,
-                      wounds: Math.max(0, health - v),
+                      extraAbilities: [...x.extraAbilities, id],
+                    }))
+                  }
+                  onRemoveAdded={(k) =>
+                    setCompanion(n, (x) => ({
+                      ...x,
+                      extraAbilities: x.extraAbilities.filter((_, j) => j !== k),
                     }))
                   }
                 />
+                <section className="cs-sec">
+                  <h4 className="cs-band">Status</h4>
+                  <div className="cs-pad">
+                    <Toggle label="Poisoned" checked={c.poisoned} onChange={(v) => setCompanion(n, (x) => ({ ...x, poisoned: v }))} />
+                    <Toggle label="Diseased" checked={c.diseased} onChange={(v) => setCompanion(n, (x) => ({ ...x, diseased: v }))} />
+                    <Toggle
+                      label="Badly wounded"
+                      checked={c.badlyWounded}
+                      onChange={(v) => setCompanion(n, (x) => ({ ...x, badlyWounded: v }))}
+                    />
+                    <Stepper label="Hunger level" value={c.hunger} onChange={(v) => setCompanion(n, (x) => ({ ...x, hunger: v }))} />
+                    <label>
+                      Add a permanent injury
+                      <select
+                        value=""
+                        onChange={(e) => {
+                          const id = e.target.value
+                          if (id)
+                            setCompanion(n, (x) => ({
+                              ...x,
+                              injuries: [...x.injuries, id],
+                            }))
+                        }}
+                      >
+                        <option value="">Pick one…</option>
+                        {injuries.map((i) => (
+                          <option key={i.id} value={i.id}>
+                            {i.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {c.injuries.length > 0 && (
+                      <ul className="entries">
+                        {c.injuries.map((id, k) => (
+                          <li key={`${id}-${k}`} className="entry">
+                            <div className="entry-head">
+                              <span>{lib.tables.injuries.byId.get(id)?.name ?? 'Unknown injury'}</span>
+                              <button
+                                type="button"
+                                className="danger"
+                                aria-label="Remove injury"
+                                onClick={() =>
+                                  setCompanion(n, (x) => ({
+                                    ...x,
+                                    injuries: x.injuries.filter((_, j) => j !== k),
+                                  }))
+                                }
+                              >
+                                ×
+                              </button>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </section>
+                <section className="cs-sec">
+                  <h4 className="cs-band">Skills</h4>
+                  <div className="cs-pad">
+                    {listedSkills.length > 0 ? <p>{listedSkills.join(', ')}</p> : <p className="muted">None listed.</p>}
+                    {skillGains.length > 0 && (
+                      <p>
+                        <strong>Now:</strong> {skillGains.join(', ')}
+                      </p>
+                    )}
+                  </div>
+                </section>
               </div>
-            )}
-            <div className="cs-grid">
-              {showTraits && (
-                <CompanionTraits
-                  traits={cs.traits}
-                  list={cs.traitList}
-                  lib={lib}
-                  onChange={(traits) => setCompanion(n, (x) => ({ ...x, traits }))}
-                />
-              )}
-              <CompanionAbilities
-                wide={!showTraits}
-                abilities={cs.abilities}
-                notes={cs.spellNotes}
-                used={c.usedAbilities}
+              <CompanionGearList
+                gear={cs.gear}
+                usesSpent={c.usesSpent}
                 lib={lib}
-                onUsed={(usedAbilities) => setCompanion(n, (x) => ({ ...x, usedAbilities }))}
-                onAdd={(id) =>
-                  setCompanion(n, (x) => ({
-                    ...x,
-                    extraAbilities: [...x.extraAbilities, id],
-                  }))
-                }
-                onRemoveAdded={(k) =>
-                  setCompanion(n, (x) => ({
-                    ...x,
-                    extraAbilities: x.extraAbilities.filter((_, j) => j !== k),
-                  }))
-                }
+                onChange={(gear, usesSpent) => setCompanion(n, (x) => ({ ...x, gear, usesSpent }))}
               />
-              <section className="cs-sec">
-                <h4 className="cs-band">Status</h4>
+              <section className="cs-sec progression">
+                <h4 className="cs-band">
+                  Progression · {c.progressionPoints} points
+                  {cs.progression.steps.some((x) => x.pending) && <span> · choose a reward</span>}
+                </h4>
                 <div className="cs-pad">
-                  <Toggle label="Poisoned" checked={c.poisoned} onChange={(v) => setCompanion(n, (x) => ({ ...x, poisoned: v }))} />
-                  <Toggle label="Diseased" checked={c.diseased} onChange={(v) => setCompanion(n, (x) => ({ ...x, diseased: v }))} />
-                  <Toggle
-                    label="Badly wounded"
-                    checked={c.badlyWounded}
-                    onChange={(v) => setCompanion(n, (x) => ({ ...x, badlyWounded: v }))}
+                  <Stepper
+                    label="Progression points"
+                    value={c.progressionPoints}
+                    hint={cs.progression.next === undefined ? undefined : `next reward at ${cs.progression.next}`}
+                    onChange={(v) =>
+                      setCompanion(n, (x) => ({
+                        ...x,
+                        progressionPoints: Math.max(0, v),
+                      }))
+                    }
                   />
-                  <Stepper label="Hunger level" value={c.hunger} onChange={(v) => setCompanion(n, (x) => ({ ...x, hunger: v }))} />
-                  <label>
-                    Add a permanent injury
-                    <select
-                      value=""
-                      onChange={(e) => {
-                        const id = e.target.value
-                        if (id)
-                          setCompanion(n, (x) => ({
-                            ...x,
-                            injuries: [...x.injuries, id],
-                          }))
-                      }}
-                    >
-                      <option value="">Pick one…</option>
-                      {injuries.map((i) => (
-                        <option key={i.id} value={i.id}>
-                          {i.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  {c.injuries.length > 0 && (
-                    <ul className="entries">
-                      {c.injuries.map((id, k) => (
-                        <li key={`${id}-${k}`} className="entry">
-                          <div className="entry-head">
-                            <span>{lib.tables.injuries.byId.get(id)?.name ?? 'Unknown injury'}</span>
-                            <button
-                              type="button"
-                              className="danger"
-                              aria-label="Remove injury"
-                              onClick={() =>
-                                setCompanion(n, (x) => ({
-                                  ...x,
-                                  injuries: x.injuries.filter((_, j) => j !== k),
-                                }))
-                              }
-                            >
-                              ×
-                            </button>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </section>
-              <section className="cs-sec">
-                <h4 className="cs-band">Skills</h4>
-                <div className="cs-pad">
-                  {listedSkills.length > 0 ? <p>{listedSkills.join(', ')}</p> : <p className="muted">None listed.</p>}
-                  {skillGains.length > 0 && (
-                    <p>
-                      <strong>Now:</strong> {skillGains.join(', ')}
+                  {hasTable ? (
+                    <details className="progression-table">
+                      <summary>Progression table</summary>
+                      <ul className="progression-steps">
+                        {cs.progression.steps.map(({ row, reached, choice, pending }) => (
+                          <li key={row.points} className={reached ? (pending ? 'pending' : 'reached') : 'muted'}>
+                            <span className="progression-points">{row.points}</span>
+                            <span className="progression-reward">
+                              {rewardLabel(row)}
+                              {reached && needsChoice(row) && (
+                                <select
+                                  aria-label={`Reward for ${row.points} points`}
+                                  value={choice ?? ''}
+                                  onChange={(e) => setChoice(row.points, e.target.value)}
+                                >
+                                  <option value="">Choose…</option>
+                                  {row.reward === 'fightOrShoot' &&
+                                    (['fight', 'shoot'] as const).map((k) => (
+                                      <option key={k} value={k}>
+                                        {STAT_LABELS[k]}
+                                      </option>
+                                    ))}
+                                  {row.reward === 'skill' &&
+                                    SKILL_KEYS.map((k) => (
+                                      <option key={k} value={k}>
+                                        {SKILL_LABELS[k]}
+                                      </option>
+                                    ))}
+                                  {row.reward === 'heroicAbility' &&
+                                    heroic.map((a) => (
+                                      <option key={a.id} value={a.id}>
+                                        {a.name}
+                                      </option>
+                                    ))}
+                                </select>
+                              )}
+                            </span>
+                            <span aria-hidden="true">{reached ? (pending ? '!' : '✓') : ''}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : (
+                    <p className="muted">
+                      No progression table found, so rewards are not applied yet. Import your sheet's GM tab in the Content tab and its
+                      progression table is read automatically, or record stat changes below.
                     </p>
                   )}
                 </div>
               </section>
-            </div>
-            <CompanionGearList
-              gear={cs.gear}
-              usesSpent={c.usesSpent}
-              lib={lib}
-              onChange={(gear, usesSpent) => setCompanion(n, (x) => ({ ...x, gear, usesSpent }))}
-            />
-            <section className="cs-sec progression">
-              <h4 className="cs-band">
-                Progression · {c.progressionPoints} points
-                {cs.progression.steps.some((x) => x.pending) && <span> · choose a reward</span>}
-              </h4>
-              <div className="cs-pad">
-                <Stepper
-                  label="Progression points"
-                  value={c.progressionPoints}
-                  hint={cs.progression.next === undefined ? undefined : `next reward at ${cs.progression.next}`}
-                  onChange={(v) =>
-                    setCompanion(n, (x) => ({
-                      ...x,
-                      progressionPoints: Math.max(0, v),
+              <div className="cs-pad stack">
+                <details>
+                  <summary>Other stat adjustments</summary>
+                  <p className="muted">For changes the app does not track, such as a gear swap that changes a stat.</p>
+                  {STAT_KEYS.map((k) => (
+                    <Stepper
+                      key={k}
+                      label={STAT_LABELS[k]}
+                      value={c.progression[k] ?? 0}
+                      onChange={(v) =>
+                        setCompanion(n, (x) => ({
+                          ...x,
+                          progression: { ...x.progression, [k]: v },
+                        }))
+                      }
+                    />
+                  ))}
+                </details>
+                <Warnings warnings={cs.warnings.filter((w) => w.code !== 'condition.poisoned' && w.code !== 'companion.progressionChoice')} />
+                <ConfirmButton
+                  onConfirm={() =>
+                    setRecord((r) => ({
+                      ...r,
+                      companions: r.companions.filter((_, k) => k !== n),
                     }))
                   }
-                />
-                {hasTable ? (
-                  <ul className="progression-steps">
-                    {cs.progression.steps.map(({ row, reached, choice, pending }) => (
-                      <li key={row.points} className={reached ? (pending ? 'pending' : 'reached') : 'muted'}>
-                        <span className="progression-points">{row.points}</span>
-                        <span className="progression-reward">
-                          {rewardLabel(row)}
-                          {reached && needsChoice(row) && (
-                            <select
-                              aria-label={`Reward for ${row.points} points`}
-                              value={choice ?? ''}
-                              onChange={(e) => setChoice(row.points, e.target.value)}
-                            >
-                              <option value="">Choose…</option>
-                              {row.reward === 'fightOrShoot' &&
-                                (['fight', 'shoot'] as const).map((k) => (
-                                  <option key={k} value={k}>
-                                    {STAT_LABELS[k]}
-                                  </option>
-                                ))}
-                              {row.reward === 'skill' &&
-                                SKILL_KEYS.map((k) => (
-                                  <option key={k} value={k}>
-                                    {SKILL_LABELS[k]}
-                                  </option>
-                                ))}
-                              {row.reward === 'heroicAbility' &&
-                                heroic.map((a) => (
-                                  <option key={a.id} value={a.id}>
-                                    {a.name}
-                                  </option>
-                                ))}
-                            </select>
-                          )}
-                        </span>
-                        <span aria-hidden="true">{reached ? (pending ? '!' : '✓') : ''}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="muted">
-                    No progression table found, so rewards are not applied yet. Import your sheet's GM tab in the Content tab and its
-                    progression table is read automatically, or record stat changes below.
-                  </p>
-                )}
+                >
+                  Dismiss companion
+                </ConfirmButton>
               </div>
-            </section>
-            <div className="cs-pad stack">
+            </details>
+            <div className="sheet-actions themed" style={theme}>
+              <PortraitButtons src={c.portrait} onChange={(portrait) => setCompanion(n, (x) => ({ ...x, portrait }))} />
+              <PrintButton
+                title={`${c.name || cs.companion?.name || 'Companion'} sheet and cards`}
+                style={theme}
+                render={() => (
+                  <>
+                    <PrintCompanionSheet companion={c} sheet={cs} ranger={record.build.name} {...{ lib, showTraits }} />
+                    <CardPages cards={companionCards(cs, lib, printItemTags)} />
+                  </>
+                )}
+              />
               <details>
-                <summary>Other stat adjustments</summary>
-                <p className="muted">For changes the app does not track, such as a gear swap that changes a stat.</p>
-                {STAT_KEYS.map((k) => (
-                  <Stepper
-                    key={k}
-                    label={STAT_LABELS[k]}
-                    value={c.progression[k] ?? 0}
-                    onChange={(v) =>
-                      setCompanion(n, (x) => ({
-                        ...x,
-                        progression: { ...x.progression, [k]: v },
-                      }))
-                    }
-                  />
-                ))}
+                <summary>Colour scheme</summary>
+                <ThemePicker value={c.theme ?? record.theme} onChange={(id) => setCompanion(n, (x) => ({ ...x, theme: id }))} />
               </details>
-              <Warnings warnings={cs.warnings.filter((w) => w.code !== 'condition.poisoned' && w.code !== 'companion.progressionChoice')} />
-              <ConfirmButton
-                onConfirm={() =>
-                  setRecord((r) => ({
-                    ...r,
-                    companions: r.companions.filter((_, k) => k !== n),
-                  }))
-                }
-              >
-                Dismiss companion
-              </ConfirmButton>
             </div>
-          </details>
+          </Fragment>
         )
       })}
 
