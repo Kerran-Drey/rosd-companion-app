@@ -46,10 +46,9 @@
 .print-sheet .cs-xp, .print-sheet .cs-health { gap: 1mm 3mm; min-height: 8.5mm; padding: 1mm 2mm; }
 /* The portrait shares the columns of the sections below, so that it ends where the first one does. */
 .print-sheet .cs-grid, .print-sheet .with-portrait { grid-template-columns: 1.15fr 1.15fr 1fr 0.9fr; column-gap: 1px; }
-.print-sheet .with-portrait { grid-template-rows: 1fr; min-height: 50mm; }
+.print-sheet .with-portrait { --rim: 1mm; grid-template-rows: 1fr; min-height: 52mm; padding-bottom: var(--rim); }
 .print-sheet .with-portrait > * { grid-column: 2 / -1; }
 .print-sheet .with-portrait > .cs-portrait { grid-area: 1 / 1 / span 4 / auto; }
-.print-sheet .cs-portrait img { inset: 1mm; width: calc(100% - 2mm); height: calc(100% - 2mm); }
 .print-sheet .cs-grid.cs-grid-2 { grid-template-columns: 1fr 2fr; }
 .print-sheet .cs-sec.cs-wide { grid-column: span 2; }
 .print-sheet ul, .print-sheet ol { list-style: none; margin: 0; padding: 0; }

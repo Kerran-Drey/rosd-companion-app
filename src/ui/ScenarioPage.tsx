@@ -59,7 +59,8 @@ export function ScenarioPage({
     if (toRangers) {
       for (const r of rangers.rangers) rangers.update({ ...r, campaignXp: r.campaignXp + xp })
     }
-    setMessage(`Added ${xp} XP to the campaign log${toRangers && rangers.rangers.length ? ' and to every ranger' : ''}.`)
+    const added = [xp ? `${xp} XP` : '', notes ? 'the notes' : ''].filter(Boolean).join(' and ')
+    setMessage(`Added ${added} to the campaign log${xp && toRangers && rangers.rangers.length ? ', and the XP to every ranger' : ''}.`)
   }
 
   return (
@@ -176,11 +177,6 @@ export function ScenarioPage({
               <span className="big">{fmt(result.totalXp)}</span> total
             </div>
           </div>
-
-          <Toggle label="Also add it to every ranger's XP" checked={toRangers} onChange={setToRangers} />
-          <button type="button" className="primary" disabled={!result.totalXp || scenario.addedToCampaign} onClick={sendToCampaign}>
-            {scenario.addedToCampaign ? 'Added to the campaign' : `Add ${fmt(result.totalXp)} XP to the campaign`}
-          </button>
         </div>
       </section>
 
@@ -197,7 +193,9 @@ export function ScenarioPage({
         />
       </section>
 
-      <div className="actions wrap">
+      <Toggle label="Also add the XP to every ranger" checked={toRangers} onChange={setToRangers} />
+      {message && <p role="status">{message}</p>}
+      <div className="actions wrap scenario-end">
         <ConfirmButton
           onConfirm={() => {
             setScenario(() => emptyScenario())
@@ -206,8 +204,15 @@ export function ScenarioPage({
         >
           Clear scenario
         </ConfirmButton>
+        <button
+          type="button"
+          className="primary"
+          disabled={scenario.addedToCampaign || (!result.totalXp && !scenario.notes.trim())}
+          onClick={sendToCampaign}
+        >
+          {scenario.addedToCampaign ? 'Added to the campaign' : 'Add Scenario XP and Notes to the campaign'}
+        </button>
       </div>
-      {message && <p role="status">{message}</p>}
     </section>
   )
 }
