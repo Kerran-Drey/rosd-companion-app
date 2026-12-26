@@ -7,8 +7,6 @@ const CARD_MM = { width: 63, height: 88 }
 interface CardLayout extends CardSpan {
   /** Text size in points. */
   size: number
-  /** Height of the text on a folding card's front, in pixels. */
-  frontHeight?: number
 }
 
 const TEXT_SIZES = [8.5, 8, 7.5, 7, 6.5]
@@ -62,7 +60,6 @@ export function CardPages({ cards }: { cards: PrintCard[] }) {
               className={classes(l)}
               style={{ gridColumn: `${col + 1} / span ${l.cols}`, gridRow: `${row + 1} / span ${l.rows}` }}
               textSize={`${l.size}pt`}
-              textHeight={l.frontHeight}
             />
           )
         )
@@ -80,19 +77,8 @@ function layOut(el: HTMLElement): CardLayout {
     el.style.width = `${l.cols * CARD_MM.width}mm`
     el.style.height = `${l.rows * CARD_MM.height}mm`
     body.style.fontSize = `${l.size}pt`
-    body.style.setProperty('--text-height', l.cols > 1 ? `${frontHeight(el, body)}px` : '')
     // On a folding card the whole card is set in columns, and what does not fit runs off to the side.
     return l.cols > 1 ? el.scrollWidth <= el.clientWidth + 1 : body.scrollHeight <= body.clientHeight
   }
-  const found = LAYOUTS.find(fits) ?? LAYOUTS[LAYOUTS.length - 1]
-  if (found.cols === 1) return found
-  fits(found)
-  return { ...found, frontHeight: frontHeight(el, body) }
-}
-
-/** The height of the whole lines of text that fit in the first column of a folding card. */
-function frontHeight(el: HTMLElement, body: HTMLElement): number {
-  const start = body.getClientRects()[0].top - el.getBoundingClientRect().top
-  const line = parseFloat(getComputedStyle(body).lineHeight)
-  return Math.floor((el.clientHeight - parseFloat(getComputedStyle(el).paddingBottom) - start) / line) * line
+  return LAYOUTS.find(fits) ?? LAYOUTS[LAYOUTS.length - 1]
 }
