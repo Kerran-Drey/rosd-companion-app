@@ -160,9 +160,10 @@ h3 { margin: 20px 0 8px; font-size: 1.05rem; }
 .skills li { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 4px 0; }
 .skills li:not(.pos):not(.neg) { color: var(--muted); }
 .skills .neg strong { color: var(--danger); }
-.slots { padding-left: 1.6em; margin: 0; display: grid; gap: 6px; }
+.slots { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .slots li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 4px 0; }
-.slots li.over::marker { color: var(--danger); }
+.slots > li[data-slot]::before { content: attr(data-slot); font-style: italic; width: 5em; flex: none; color: var(--muted); }
+.slots > li.over::before { color: var(--danger); }
 .slots details { flex: 1; min-width: 10em; background: none; border: 0; padding: 0; margin: 0; }
 .slots summary { font-weight: 400; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .slot-name { flex: 1; }
@@ -381,12 +382,8 @@ form h4 { margin: 12px 0 0; }
 .cs-skills tr.pos td { font-weight: 700; }
 .cs-skills tr.neg td { color: var(--danger); }
 .char-sheet textarea { border: 0; border-radius: 0; flex: 1; min-height: 6rem; background: transparent; }
-.char-sheet .slots { list-style: none; padding: 0; counter-reset: slot; gap: 0; }
-.char-sheet .slots > li { counter-increment: slot; }
-.char-sheet .slots > li::before { content: 'Slot ' counter(slot); font-style: italic; width: 4.2em; flex: none; color: var(--muted); }
-.char-sheet .slots > li.over::before { color: var(--danger); }
-.char-sheet .slots > li.slot-empty { justify-content: flex-start; }
-.char-sheet .slots > li.muted::before { content: none; }
+.char-sheet .slots { gap: 0; }
+.slots > li.slot-empty { justify-content: flex-start; }
 .char-sheet details { border-radius: 0; }
 .char-sheet .slots details { background: none; }
 .char-sheet .note { margin: 0; border-radius: 0; border-width: 0 0 1px; }
@@ -432,6 +429,7 @@ form h4 { margin: 12px 0 0; }
   display: flex; flex-direction: column; padding: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
   font-family: 'Merriweather', Georgia, 'Times New Roman', serif; font-size: 0.85rem;
 }
+.tone-enemy { --tone: #44494d; }
 .tone-heroic { --tone: #2f6b46; }
 .tone-spell { --tone: #2b5797; }
 .tone-gear { --tone: #dcdedf; --tone-ink: #1d221f; }
@@ -457,3 +455,17 @@ form h4 { margin: 12px 0 0; }
 .game-card .cs-stats + .gc-body { margin-top: 6px; }
 /* The summary already says it. */
 .sheet-actions legend { display: none; }
+
+/* The portrait fills the left side of the sheet's top; on a phone, the space next to the name. */
+.with-portrait { display: grid; grid-template-columns: 40% minmax(0, 1fr); }
+.with-portrait > * { grid-column: 1 / -1; min-width: 0; }
+.with-portrait > .cs-head { grid-column: 2; }
+.cs-portrait { position: relative; grid-area: 1 / 1; min-height: 150px; background: var(--band); }
+.with-portrait > .cs-portrait { grid-column: 1; }
+.cs-portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
+@media (min-width: 640px) {
+  .cs-id.cs-id-companion { grid-template-columns: auto minmax(0, 1.6fr) auto minmax(0, 1fr); }
+  .with-portrait { grid-template-columns: clamp(180px, 25%, 230px) minmax(0, 1fr); grid-template-rows: 1fr auto auto; min-height: 230px; }
+  .with-portrait > * { grid-column: 2; }
+  .with-portrait > .cs-portrait { grid-area: 1 / 1 / span 3 / auto; }
+}

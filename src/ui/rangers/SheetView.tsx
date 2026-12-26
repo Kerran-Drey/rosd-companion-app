@@ -3,7 +3,7 @@ import { POISON_NOTE, formatWithDamage, type RangerSheet } from '../../engine/ra
 import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, STAT_LABELS, type StatKey } from '../../engine/types.ts'
 import { Entry, Picker, Stepper, Toggle, Warnings } from '../components.tsx'
 import { fmt } from '../util.ts'
-import { Portrait } from '../Portrait.tsx'
+import { SheetTop } from '../SheetTop.tsx'
 import { GearEditor } from './Gear.tsx'
 import { rangerCards } from '../../print/cards.ts'
 import { CardPages } from '../print/CardPages.tsx'
@@ -40,72 +40,73 @@ export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: Ed
 
   return (
     <div className="char-sheet">
-      <div className="cs-head">
-        {record.portrait && <Portrait src={record.portrait} name={record.build.name} size={112} />}
-        <dl className="cs-id">
-          <dt>Ranger</dt>
-          <dd className="cs-name">{record.build.name || 'Unnamed'}</dd>
-          <dt>Level</dt>
-          <dd className="cs-num">{sheet.level}</dd>
-          <dt>Class</dt>
-          <dd>{sheet.className || '–'}</dd>
-          <dt>XP</dt>
-          <dd className="cs-xp">
-            <span className="cs-num">{xp.xp}</span>
-            {xp.toNextLevel !== undefined && <span className="muted"> · {xp.toNextLevel} to next level</span>}
-            <span className="bar" aria-hidden>
-              <span style={{ width: `${pct}%` }} />
-            </span>
-          </dd>
-        </dl>
-      </div>
+      <SheetTop portrait={record.portrait} name={record.build.name}>
+        <div className="cs-head">
+          <dl className="cs-id">
+            <dt>Ranger</dt>
+            <dd className="cs-name">{record.build.name || 'Unnamed'}</dd>
+            <dt>Level</dt>
+            <dd className="cs-num">{sheet.level}</dd>
+            <dt>Class</dt>
+            <dd>{sheet.className || '–'}</dd>
+            <dt>XP</dt>
+            <dd className="cs-xp">
+              <span className="cs-num">{xp.xp}</span>
+              {xp.toNextLevel !== undefined && <span className="muted"> · {xp.toNextLevel} to next level</span>}
+              <span className="bar" aria-hidden>
+                <span style={{ width: `${pct}%` }} />
+              </span>
+            </dd>
+          </dl>
+        </div>
+
+        <table className="cs-stats">
+          <thead>
+            <tr>
+              {STAT_KEYS.map((k) => (
+                <th key={k} scope="col">
+                  {STAT_LABELS[k]}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              {STAT_KEYS.map((k) => {
+                const changed = stats[k] !== baseStats[k]
+                return (
+                  <td key={k} className={changed ? 'changed' : undefined}>
+                    <span className="stat-value">{statValue(k)}</span>
+                    {changed && <span className="muted stat-base">base {fmt(baseStats[k])}</span>}
+                  </td>
+                )
+              })}
+            </tr>
+          </tbody>
+        </table>
+
+        <div className="cs-health">
+          <Stepper
+            label={<strong>Current health</strong>}
+            value={health}
+            min={-99}
+            max={stats.health}
+            onChange={(v) => setPlay({ wounds: Math.max(0, stats.health - v) })}
+            hint={`of ${fmt(stats.health)}`}
+          />
+          {play.wounds > 0 && (
+            <button type="button" onClick={() => setPlay({ wounds: 0 })}>
+              Heal fully
+            </button>
+          )}
+        </div>
+      </SheetTop>
 
       {cond.poisoned && (
         <p className="note" role="note">
           {POISON_NOTE}
         </p>
       )}
-
-      <table className="cs-stats">
-        <thead>
-          <tr>
-            {STAT_KEYS.map((k) => (
-              <th key={k} scope="col">
-                {STAT_LABELS[k]}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            {STAT_KEYS.map((k) => {
-              const changed = stats[k] !== baseStats[k]
-              return (
-                <td key={k} className={changed ? 'changed' : undefined}>
-                  <span className="stat-value">{statValue(k)}</span>
-                  {changed && <span className="muted stat-base">base {fmt(baseStats[k])}</span>}
-                </td>
-              )
-            })}
-          </tr>
-        </tbody>
-      </table>
-
-      <div className="cs-health">
-        <Stepper
-          label={<strong>Current health</strong>}
-          value={health}
-          min={-99}
-          max={stats.health}
-          onChange={(v) => setPlay({ wounds: Math.max(0, stats.health - v) })}
-          hint={`of ${fmt(stats.health)}`}
-        />
-        {play.wounds > 0 && (
-          <button type="button" onClick={() => setPlay({ wounds: 0 })}>
-            Heal fully
-          </button>
-        )}
-      </div>
 
       <div className="cs-grid">
         <section className={showTraits ? 'cs-sec' : 'cs-sec cs-wide'}>

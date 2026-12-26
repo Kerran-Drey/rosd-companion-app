@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-const MAX_SIDE = 320
+const MAX_SIDE = 640
 
 /** Shrink a picture to a small JPEG data URL so it is cheap to keep on the device. */
 async function toSmallDataUrl(file: File): Promise<string> {
