@@ -29,27 +29,32 @@
 .boxes i.marked { background: var(--band); border-color: var(--band); }
 
 /* --- Sheets: the wide-screen layout, whatever the paper or phone width ---- */
-.char-sheet.print-sheet { margin: 0; border: 0; padding: 9mm; font-size: 8.5pt; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.char-sheet.print-sheet { --pad: 2mm; margin: 0; border: 0; border-radius: 0; overflow: visible; padding: 9mm; font-size: 8.5pt; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .print-sheet .cs-band { font-size: 9pt; padding-inline: 1mm; white-space: nowrap; }
 .print-sheet > * { border-inline: 0.5mm solid var(--band); }
 .print-sheet > :last-child { border-bottom: 0.5mm solid var(--band); }
-.print-sheet .cs-head { gap: 4mm; }
-.print-sheet .with-portrait { grid-template-columns: 46mm minmax(0, 1fr); grid-template-rows: 1fr auto auto; min-height: 46mm; }
-.print-sheet .with-portrait > * { grid-column: 2; }
-.print-sheet .with-portrait > .cs-portrait { grid-area: 1 / 1 / span 3 / auto; }
-.print-sheet .cs-id { grid-template-columns: auto minmax(0, 2fr) auto minmax(0, 1fr) auto minmax(0, 1.4fr); }
-.print-sheet .cs-id.cs-id-companion { grid-template-columns: auto minmax(0, 1.3fr) auto minmax(0, 1.1fr) auto minmax(0, 1fr); }
-.print-sheet .cs-id dt:nth-of-type(4) { grid-column: 1; }
-.print-sheet .cs-id .cs-xp { grid-column: 2 / -1; }
-.print-sheet .cs-health { gap: 3mm; padding: 2mm; }
-.print-sheet .cs-grid { grid-template-columns: 1.15fr 1.15fr 1fr 0.9fr; }
+.print-sheet .cs-cols-1 { grid-column: span 1; }
+.print-sheet .cs-cols-2 { grid-column: span 2; }
+.print-sheet .cs-cols-3 { grid-column: span 3; }
+.print-sheet .cs-field + .cs-field dt { border-left: 1px solid var(--band-line); }
+.print-sheet .cs-field + .cs-field dd { border-left: 1px solid var(--line); }
+.print-sheet .cs-id dt, .print-sheet .cs-stats th { font-size: 8pt; padding: 0.8mm 0.5mm 0.6mm; }
+.print-sheet .cs-id dd { min-height: 9.5mm; font-size: 9pt; }
+.print-sheet .cs-id .cs-name { font-size: 13pt; }
+.print-sheet .cs-id .cs-num, .print-sheet .stat-value { font-size: 12pt; }
+.print-sheet .cs-stats td { height: 9.5mm; }
+.print-sheet .cs-xp, .print-sheet .cs-health { gap: 1mm 3mm; min-height: 8.5mm; padding: 1mm 2mm; }
+/* The portrait shares the columns of the sections below, so that it ends where the first one does. */
+.print-sheet .cs-grid, .print-sheet .with-portrait { grid-template-columns: 1.15fr 1.15fr 1fr 0.9fr; column-gap: 1px; }
+.print-sheet .with-portrait { grid-template-rows: 1fr; min-height: 50mm; }
+.print-sheet .with-portrait > * { grid-column: 2 / -1; }
+.print-sheet .with-portrait > .cs-portrait { grid-area: 1 / 1 / span 4 / auto; }
+.print-sheet .cs-portrait img { inset: 1mm; width: calc(100% - 2mm); height: calc(100% - 2mm); }
 .print-sheet .cs-grid.cs-grid-2 { grid-template-columns: 1fr 2fr; }
-.print-sheet .cs-sec { margin: 0; }
 .print-sheet .cs-sec.cs-wide { grid-column: span 2; }
-.print-sheet .cs-grid .cs-sec + .cs-sec { border-left: 0; }
 .print-sheet ul, .print-sheet ol { list-style: none; margin: 0; padding: 0; }
 .print-sheet .cs-rows > li, .print-slots li {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5mm 1.5mm; min-height: 6.5mm; padding: 0.6mm 2mm; border-bottom: 0.2mm solid var(--line); break-inside: avoid;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5mm 1.5mm; min-height: 6mm; padding: 0.4mm 2mm; border-bottom: 0.2mm solid var(--line); break-inside: avoid;
 }
 .print-slots li:last-child { border-bottom: 0; }
 .print-slots em { width: 15mm; white-space: nowrap; color: var(--muted); }
@@ -57,7 +62,8 @@
 .print-slots .boxes, .print-sheet .cs-rows .tag ~ .boxes { margin-left: auto; }
 .print-sheet .tag { font-size: 6.5pt; padding: 0 1.5mm; }
 .print-sheet .cs-skills { display: grid; grid-template-columns: 1fr; }
-.print-sheet .cs-skills li { padding: 0.45mm 2mm; }
+.print-sheet .cs-skills li { min-height: 6mm; padding: 0 2mm; border-right: 0; }
+.print-sheet .cs-sub { min-height: 6mm; padding: 0 2mm; font-size: 8.5pt; }
 .print-sheet .cs-pad p { margin: 0 0 1mm; }
 .print-notes { white-space: pre-wrap; min-height: 30mm; }
 .print-progression { columns: 3; padding: 1mm 2mm !important; }
