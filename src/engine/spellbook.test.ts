@@ -2,19 +2,19 @@ import { describe, expect, it } from 'vitest'
 import type { Ability } from '../content/schema.ts'
 import { hookedItem, hookedTrait, testLibrary, testRules } from '../test/fixtures.ts'
 import { OPEN_SLOT_COST, computeRanger, emptyBuild, type RangerBuild } from './ranger.ts'
-import { spellbookSpells } from './spellbook.ts'
+import { itemSpells } from './spellbook.ts'
 
 const ability = (name: string, extra: Partial<Ability> = {}): Ability => ({
   id: name, name, nameHash: name, hooks: [], source: { pack: 'test' }, isSpell: true, classOnly: false, rare: false, ...extra,
 })
 const lib = testLibrary({
   abilities: [ability('Spark'), ability('Mist'), ability('Secret', { classOnly: true }), ability('Kick', { isSpell: false })],
-  items: [hookedItem('item:book', ['spellbook'], { name: 'Tome' }), hookedItem('item:rope', [])],
+  items: [hookedItem('item:book', ['spellbook'], { name: 'Tome' }), hookedItem('item:rope', []), hookedItem('item:ring', ['spellRing'], { name: 'Band' })],
   traits: [hookedTrait('trait:caster', ['spellbookCaster'], { buildPoints: 1 })],
 })
 const sheet = (b: Partial<RangerBuild>) =>
   computeRanger({ ...emptyBuild('Tester'), abilityIds: ['Spark', 'Kick'], items: ['item:book'], ...b }, { players: 1, campaignXp: 0 }, lib, testRules)
-const spells = (b: Partial<RangerBuild>) => spellbookSpells(sheet(b).spellbook).map((s) => s.name)
+const spells = (b: Partial<RangerBuild>) => itemSpells(sheet(b).spellbook, sheet(b).rings).map((s) => s.name)
 const names = (list: Ability[] | undefined) => list?.map((a) => a.name)
 
 describe('spellbook', () => {
@@ -42,5 +42,14 @@ describe('spellbook', () => {
     expect(cost({ traitIds: ['trait:caster'] })).toBe(1)
     expect(cost({ traitIds: ['trait:caster'], spellbookOpenSlot: true })).toBe(1 + OPEN_SLOT_COST)
     expect(cost({ spellbookOpenSlot: true })).toBe(0)
+  })
+
+  it('gives each ring its own spell, for any spell but a class one', () => {
+    const items = ['item:ring', 'item:rope', 'item:ring']
+    expect(names(sheet({ items }).rings?.options)).toEqual(['Mist', 'Spark'])
+    expect(spells({ items, ringSpellIds: ['Mist', '', 'Mist'] })).toEqual(['Mist (Band)', 'Mist (Band)'])
+    expect(spells({ items, ringSpellIds: ['Secret', 'Spark'] })).toEqual([])
+    const { rings } = sheet({ items, ringSpellIds: ['Mist', '', 'Mist'] })
+    expect(new Set(itemSpells(undefined, rings).map((x) => x.key)).size).toBe(2)
   })
 })

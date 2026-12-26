@@ -5,7 +5,7 @@ import { POISON_NOTE } from './ranger.ts'
 import type { CompanionProgressionRow, RulesTables } from './rules.ts'
 import { readNumber } from './numbers.ts'
 import { computeSlots, type FixedSlots, type SlotResult } from './slots.ts'
-import { computeSpellbook, spellbookSpells, type Spellbook, type SpellbookChoices } from './spellbook.ts'
+import { computeRings, computeSpellbook, itemSpells, type SpellRings, type Spellbook, type SpellbookChoices } from './spellbook.ts'
 import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, type SkillKey, type StatKey, type Stats, type Warning } from './types.ts'
 
 /** Items a companion can carry on top of its own equipment, one slot each. */
@@ -49,7 +49,7 @@ export interface CompanionAbility {
   key: string
   name: string
   ability?: Ability
-  from: 'listed' | 'progression' | 'added' | 'spellbook'
+  from: 'listed' | 'progression' | 'added' | 'item'
 }
 
 export interface CompanionTrait {
@@ -89,6 +89,7 @@ export interface CompanionSheet {
   gear: CompanionGear[]
   slots: SlotResult
   spellbook?: Spellbook
+  rings?: SpellRings
   /** Skills the starting bonus can go to: any that the listing doesn't have. None for an animal. */
   startingSkillOptions: SkillKey[]
   recruitmentCost: number | null
@@ -289,7 +290,8 @@ export function computeCompanion(state: CompanionState, lib: Library, rules: Rul
   // A companion has no build points to buy an open slot with.
   const items = gear.map((g) => (g.itemId ? lib.tables.items.byId.get(g.itemId) : undefined))
   const spellbook = computeSpellbook(items, abilities.map((a) => a.ability), state, false, lib)
-  abilities.push(...spellbookSpells(spellbook).map((a) => ({ ...a, from: 'spellbook' as const })))
+  const rings = computeRings(items, state, lib)
+  abilities.push(...itemSpells(spellbook, rings).map((a) => ({ ...a, from: 'item' as const })))
   for (const id of state.injuries) {
     const injury = lib.tables.injuries.byId.get(id)
     for (const hook of injury?.hooks ?? []) {
@@ -323,6 +325,7 @@ export function computeCompanion(state: CompanionState, lib: Library, rules: Rul
     gear,
     slots,
     spellbook,
+    rings,
     startingSkillOptions,
     recruitmentCost: companion.recruitmentCost,
     warnings,

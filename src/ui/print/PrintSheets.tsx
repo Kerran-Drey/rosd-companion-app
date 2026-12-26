@@ -4,7 +4,7 @@ import type { Library } from '../../content/library.ts'
 import type { CompanionGear, CompanionSheet } from '../../engine/companion.ts'
 import { formatWithDamage, type RangerSheet } from '../../engine/ranger.ts'
 import type { SlotResult } from '../../engine/slots.ts'
-import type { Spellbook } from '../../engine/spellbook.ts'
+import type { SpellRings, Spellbook } from '../../engine/spellbook.ts'
 import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, STAT_LABELS } from '../../engine/types.ts'
 import type { CompanionRecord, RangerRecord } from '../../storage/rangers.ts'
 import { abilityTags, companionSkillGains, printItemTags, rangerAbilityRows, rewardLabel, startingCompanionSkills } from '../rangers/shared.ts'
@@ -100,7 +100,7 @@ export function PrintRangerSheet({
         </Section>
       </div>
       <Section title="Items">
-        <Slots gear={build.items.map((itemId) => ({ name: 'Unknown item', itemId }))} slots={slots} usesSpent={play.usesSpent} held={heldTags(build, sheet.spellbook)} lib={lib} />
+        <Slots gear={build.items.map((itemId) => ({ name: 'Unknown item', itemId }))} slots={slots} usesSpent={play.usesSpent} held={heldTags(build, sheet.spellbook)} rings={sheet.rings} lib={lib} />
       </Section>
       <div className="cs-grid cs-grid-2">
         <Section title="Recruitment">
@@ -192,7 +192,7 @@ export function PrintCompanionSheet({
         </Section>
       </div>
       <Section title="Items">
-        <Slots gear={cs.gear} slots={cs.slots} usesSpent={c.usesSpent} held={heldTags(c, cs.spellbook)} lib={lib} />
+        <Slots gear={cs.gear} slots={cs.slots} usesSpent={c.usesSpent} held={heldTags(c, cs.spellbook)} rings={cs.rings} lib={lib} />
       </Section>
       <Section title={`Progression · ${c.progressionPoints} points`}>
         <ul className="print-progression">
@@ -229,12 +229,14 @@ function Slots({
   slots,
   usesSpent,
   held,
+  rings,
   lib,
 }: {
   gear: CompanionGear[]
   slots: SlotResult
   usesSpent: number[]
   held: HeldTags
+  rings: SpellRings | undefined
   lib: Library
 }) {
   return (
@@ -245,7 +247,7 @@ function Slots({
           <li key={n}>
             <em>{slots.items[n].label}</em>
             <span>{item?.name ?? g.name}</span>
-            {item && <Tags tags={[...printItemTags(item), ...item.hooks.flatMap((h) => held[h as HookId] ?? [])]} />}
+            {item && <Tags tags={[...printItemTags(item), ...item.hooks.flatMap((h) => held[h as HookId] ?? []), ...(rings?.spells[n] ? [`spell: ${rings.spells[n].name}`] : [])]} />}
             {item?.maxUses && <Boxes count={item.maxUses} marked={usesSpent[n]} />}
           </li>
         )

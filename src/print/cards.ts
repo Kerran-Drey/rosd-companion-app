@@ -2,7 +2,7 @@ import type { Library } from '../content/library.ts'
 import type { Ability, Enemy, Item, ItemKind } from '../content/schema.ts'
 import type { CompanionSheet } from '../engine/companion.ts'
 import type { RangerSheet } from '../engine/ranger.ts'
-import { spellbookSpells } from '../engine/spellbook.ts'
+import { itemSpells } from '../engine/spellbook.ts'
 
 /** What a card is about, which sets its colour. */
 export type CardTone = 'heroic' | 'spell' | 'gear' | 'herb' | 'magic' | 'enemy'
@@ -70,7 +70,7 @@ function gearCards(items: (Item | undefined)[], tags: (i: Item) => string[], own
 
 export function rangerCards(sheet: RangerSheet, tags: (i: Item) => string[]): PrintCard[] {
   const owner = sheet.name || 'Ranger'
-  const abilities = [...sheet.classAbilities, ...sheet.abilities.map((a) => ({ name: a.name, ability: a })), ...spellbookSpells(sheet.spellbook)]
+  const abilities = [...sheet.classAbilities, ...sheet.abilities.map((a) => ({ name: a.name, ability: a })), ...itemSpells(sheet.spellbook, sheet.rings)]
   return [...abilityCards(abilities, owner), ...gearCards(sheet.items, tags, owner)]
 }
 

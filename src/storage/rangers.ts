@@ -48,6 +48,7 @@ export const buildSchema = z.object({
   scrollsInBag: z.number().int().min(0),
   spellbookOpenSlot: z.boolean().optional(),
   savedSpellId: z.string().optional(),
+  ringSpellIds: z.array(z.string()).optional(),
   openSpellId: z.string().optional(),
   injuries: z.array(z.string()),
   conditions: z.preprocess(
@@ -82,6 +83,7 @@ export const companionStateSchema = z.object({
   scrollsInBag: z.number().int().min(0).optional(),
   /** The spell saved in the companion's spellbook. */
   savedSpellId: z.string().optional(),
+  ringSpellIds: z.array(z.string()).optional(),
   /** The skill the player raised when the companion joined. */
   startingSkill: z.enum(SKILL_KEYS).optional(),
   /** Uses spent per gear entry, by position. */
