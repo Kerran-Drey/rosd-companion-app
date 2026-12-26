@@ -45,7 +45,9 @@
 .print-sheet .cs-stats td { height: 9.5mm; }
 .print-sheet .cs-xp, .print-sheet .cs-health { gap: 1mm 3mm; min-height: 8.5mm; padding: 1mm 2mm; }
 /* The portrait shares the columns of the sections below, so that it ends where the first one does. */
-.print-sheet .cs-grid, .print-sheet .with-portrait { grid-template-columns: 1.15fr 1.15fr 1fr 0.9fr; column-gap: 1px; }
+.print-sheet .cs-grid, .print-sheet .with-portrait { grid-template-columns: 1.15fr 1.15fr 1fr 0.9fr; column-gap: 0; }
+/* Drawn as borders, because PDF viewers can round a gap between two backgrounds away. */
+.print-sheet .cs-grid > .cs-sec + .cs-sec { border-left: 1px solid var(--line); }
 .print-sheet .with-portrait { --rim: 1mm; grid-template-rows: 1fr; min-height: 52mm; padding-bottom: var(--rim); }
 .print-sheet .with-portrait > * { grid-column: 2 / -1; }
 .print-sheet .with-portrait > .cs-portrait { grid-area: 1 / 1 / span 4 / auto; }
@@ -80,7 +82,7 @@
 .print-root .game-card .cs-stats td { font-size: 10pt; padding: 0.4mm 0; }
 .print-root .gc-kind { font-size: 6.8pt; padding: 1mm 0; }
 .print-root .gc-body { overflow: hidden; line-height: 1.38; }
-.print-root .has-portrait { --pad: 2.5mm; --portrait: 23mm; --foot: 5.2mm; --gap: 2mm; --slack: 0mm; --keep: calc(var(--portrait) * 88 / 63 - var(--foot) + 1.5mm); }
+.print-root .has-portrait { --pad: 2.5mm; --portrait: 23mm; --foot: 5.2mm; --gap: 2mm; --slack: 0mm; --keep: calc(var(--portrait) * 88 / 63 + 1.5mm); }
 .print-root .gc-portrait { border-radius: 1mm; }
 .print-root .gc-uses { font-size: 7pt; gap: 1.5mm; padding-top: 1.2mm; }
 .print-root .gc-uses .boxes i { border-color: var(--ink); }
@@ -95,6 +97,5 @@
 /* The front half ends in the portrait, too. Its text area's height is measured, as columns have no height to refer to. */
 .print-root .folds .gc-body { display: block; min-height: 0; }
 .print-root .folds .gc-portrait { right: auto; left: calc(63mm - var(--pad) - var(--portrait)); }
-.print-root .folds.has-portrait .gc-foot { width: calc(58mm - var(--portrait) - var(--gap)); margin-right: 0; }
 .print-root .folds .gc-foot { position: absolute; left: 2.5mm; bottom: 2.5mm; width: 58mm; }
 .print-root .folds.cols-2::after { content: ''; position: absolute; left: 63mm; top: 0; bottom: 0; border-left: 0.2mm dotted #aaa; }

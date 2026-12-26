@@ -7,7 +7,7 @@ import { maxUses, type HeldCounts, type SlotResult } from '../../engine/slots.ts
 import type { SpellRings, Spellbook } from '../../engine/spellbook.ts'
 import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, STAT_LABELS } from '../../engine/types.ts'
 import type { CompanionRecord, RangerRecord } from '../../storage/rangers.ts'
-import { abilityTags, companionSkillGains, printItemTags, rangerAbilityRows, rewardLabel, startingCompanionSkills } from '../rangers/shared.ts'
+import { abilityTags, companionSkillGains, printItemTags, rangerAbilityRows, rewardLabel, STARTING_SKILL_LABEL, startingCompanionSkills } from '../rangers/shared.ts'
 import { IdField, SheetTop } from '../SheetTop.tsx'
 import { fmt } from '../util.ts'
 import { Boxes } from './Boxes.tsx'
@@ -135,6 +135,7 @@ export function PrintCompanionSheet({
   const used = new Set(c.usedAbilities)
   const skills = startingCompanionSkills(cs, c.startingSkill)
   const gains = companionSkillGains(cs)
+  const startingSkill = cs.startingSkillOptions.find((k) => k === c.startingSkill)
   return (
     <div className="print-page print-sheet char-sheet">
       <SheetTop portrait={c.portrait} name={c.name || cs.companion?.name || ''}>
@@ -196,6 +197,16 @@ export function PrintCompanionSheet({
       </Section>
       <Section title={`Progression · ${c.progressionPoints} points`}>
         <ul className="print-progression">
+          {cs.startingSkillOptions.length > 0 && (
+            <li>
+              <Boxes count={1} marked={startingSkill ? 1 : 0} />
+              <strong>0</strong>
+              <span>
+                {STARTING_SKILL_LABEL}
+                {startingSkill && `: ${SKILL_LABELS[startingSkill]}`}
+              </span>
+            </li>
+          )}
           {cs.progression.steps.map(({ row, reached, choice }) => (
             <li key={row.points}>
               <Boxes count={1} marked={reached ? 1 : 0} />

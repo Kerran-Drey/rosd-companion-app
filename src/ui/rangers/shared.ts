@@ -116,6 +116,9 @@ function listedCompanionSkills(cs: CompanionSheet): string[] {
     .filter((x) => /[+-]\s*\d+\s*$/.test(x))
 }
 
+/** The skill every companion but an animal may raise at the start, shown as the first progression reward. */
+export const STARTING_SKILL_LABEL = `+${STARTING_SKILL_BONUS} to one skill at level 0`
+
 /** The listed skills and the one the player raised at the start. */
 export function startingCompanionSkills(cs: CompanionSheet, startingSkill: SkillKey | undefined): string[] {
   const own = startingSkill && cs.startingSkillOptions.includes(startingSkill)
