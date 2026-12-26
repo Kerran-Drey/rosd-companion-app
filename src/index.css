@@ -252,7 +252,7 @@ code { font-size: 0.9em; background: var(--paper); padding: 1px 4px; border-radi
 .main-nav button { padding: 6px 8px; }
 @media (max-width: 480px) {
   .main-nav { overflow: visible; gap: 4px; }
-  .main-nav button { flex: 1 1 0; min-width: 0; padding: 6px 2px; font-size: 0.85rem; white-space: nowrap; }
+  .main-nav button { flex: 1 1 auto; min-width: 0; padding: 6px 2px; font-size: 0.85rem; white-space: nowrap; }
 }
 .rule-table { overflow-x: auto; margin: 8px 0; }
 .rule-table table { border-collapse: collapse; width: 100%; font-size: 0.92em; }
@@ -480,3 +480,10 @@ form h4 { margin: 12px 0 0; }
 .panel .summary { margin: 0; padding-top: 12px; border-top: 1px solid var(--line); }
 .panel-notes textarea { display: block; min-height: 7rem; border: 0; border-radius: 0; padding: 12px 14px; }
 .scenario-end .primary { flex: 1 1 16rem; }
+
+/* --- Linked party ----------------------------------------------------------- */
+.party-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; width: 100%; margin: 12px 0; text-align: left; }
+.party-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.party-dot[data-status='online'] { background: var(--accent); }
+.party-dot[data-status='missing'], .party-dot[data-status='closed'], .party-dot[data-status='full'] { background: var(--danger); }
+.card h3 { margin: 0; }

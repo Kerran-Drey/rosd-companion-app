@@ -27,11 +27,14 @@ export function LibraryPage({
   pdf,
   enemyPortraits,
   setEnemyPortraits,
+  party,
 }: {
   state: LibraryState
   pdf: PdfImportState
   enemyPortraits: EnemyPortraits
   setEnemyPortraits: (f: (p: EnemyPortraits) => EnemyPortraits) => void
+  /** Whose content the linked party uses, when there is one. */
+  party: 'own' | 'other' | undefined
 }) {
   const [report, setReport] = useState<ImportReport>()
   const [message, setMessage] = useState<string>()
@@ -85,6 +88,14 @@ export function LibraryPage({
 
   const lib = state.library
   const viewNav = (
+    <>
+    {party && (
+      <p className="card">
+        {party === 'own'
+          ? 'Your linked party plays with the content below. What you add or change here reaches the other players too.'
+          : 'Your linked party plays with another player\'s content. What you import here stays on this device and is used again when you leave the party.'}
+      </p>
+    )}
     <nav className="steps" aria-label="Content views">
       <button type="button" aria-pressed={view === 'library'} onClick={() => setView('library')}>
         Library
@@ -96,6 +107,7 @@ export function LibraryPage({
         Enemy portraits
       </button>
     </nav>
+    </>
   )
   if (view === 'portraits')
     return (
@@ -119,7 +131,8 @@ export function LibraryPage({
       <h2>Content library</h2>
       <p className="lede">
         The app ships no book content. Add your own: import your rulebook PDFs, export the Database tab of your sheet as
-        CSV, or load a content pack or rules tables file. Everything stays on this device. Where a rulebook and a sheet
+        CSV, or load a content pack or rules tables file. Everything stays on this device, unless you start a linked party
+        and share it with your players. Where a rulebook and a sheet
         differ, the rulebook wins.
       </p>
 

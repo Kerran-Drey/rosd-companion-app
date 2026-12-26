@@ -2,13 +2,19 @@ import { z } from 'zod'
 
 /**
  * Table state that is not a ranger: the campaign log and the scenario being
- * played. One of each per device for now; linked parties come later.
+ * played. A linked party has its own, shared by its members (see src/party).
  */
+
+/** Set in a linked party, to tell entries of a list apart. */
+const uid = z.string().optional()
 
 export const scenarioEntrySchema = z.object({
   title: z.string(),
   xp: z.number(),
   notes: z.string().optional(),
+  /** Added from the Scenario tab without XP, so later XP does not land in its row. */
+  played: z.literal(true).optional(),
+  uid,
 })
 
 export const campaignStateSchema = z.object({
@@ -20,8 +26,8 @@ export const campaignStateSchema = z.object({
 export const currentScenarioSchema = z.object({
   title: z.string(),
   notes: z.string(),
-  enemies: z.array(z.object({ enemyId: z.string(), killed: z.number().int().min(0) })),
-  extraXp: z.array(z.object({ label: z.string(), xp: z.number() })),
+  enemies: z.array(z.object({ enemyId: z.string(), killed: z.number().int().min(0), uid })),
+  extraXp: z.array(z.object({ label: z.string(), xp: z.number(), uid })),
   /** Set once its XP went into the campaign log, so it is not added twice. */
   addedToCampaign: z.boolean().default(false),
 })

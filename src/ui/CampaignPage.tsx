@@ -12,10 +12,12 @@ export function CampaignPage({
   state,
   campaign,
   setCampaign,
+  linked,
 }: {
   state: LibraryState
   campaign: CampaignState
   setCampaign: (f: (c: CampaignState) => CampaignState) => void
+  linked: boolean
 }) {
   const [openNotes, setOpenNotes] = useState<number>()
   const rules = state.library.rules
@@ -123,7 +125,7 @@ export function CampaignPage({
           </li>
         ))}
       </ol>
-      <p className="muted">The log is saved on this device. Sharing it with your party comes in a later version.</p>
+      <p className="muted">{linked ? 'The log is shared with the linked party.' : 'The log is saved on this device.'}</p>
     </section>
   )
 }

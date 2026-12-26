@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { ContentPack } from '../content/schema.ts'
 import { contentPackSchema } from '../content/schema.ts'
+import type { Part, PartRef } from '../party/content.ts'
 import { rangerRecordSchema, type RangerRecord } from './rangers.ts'
 import {
   campaignStateSchema,
@@ -14,8 +15,9 @@ import {
 } from './table.ts'
 
 /**
- * Local storage. Content packs never leave the device: they are built from
- * the player's own files and kept in IndexedDB.
+ * Local storage in IndexedDB. Content packs are built from the player's own
+ * files. They leave the device only when the player shares them with a linked
+ * party, encrypted (see src/party).
  */
 
 export interface StoredPack {
@@ -26,11 +28,37 @@ export interface StoredPack {
   pack: ContentPack
 }
 
+/** The linked party this device is in. There is at most one. */
+export interface PartyRow {
+  id: 'current'
+  /** The secret in the invite link. */
+  secret: string
+  /** Names this device within the party. */
+  deviceId: string
+  /** Whether the party was opened on the server before. */
+  joined: boolean
+  epoch?: string
+  /** Position in the server's log that `doc` includes. */
+  seq: number
+  doc: Uint8Array
+  /** Changes the server has not confirmed. */
+  outbox?: Uint8Array
+  /** Rangers brought or made on this device. */
+  mine: string[]
+  /** This device started the party, so the campaign returns to it. */
+  started: boolean
+  /** The shared content in use, by hash. */
+  content: PartRef[]
+}
+
 export class CompanionDb extends Dexie {
   packs!: EntityTable<StoredPack, 'id'>
   rangers!: EntityTable<RangerRecord, 'id'>
   /** Single records keyed by name: the campaign and the current scenario. */
   state!: EntityTable<{ id: string; value: unknown }, 'id'>
+  party!: EntityTable<PartyRow, 'id'>
+  /** The party's content that came from another member. Removed on leaving. */
+  partyParts!: EntityTable<Part, 'hash'>
 
   constructor(name = 'rosd-companion') {
     super(name)
@@ -45,6 +73,13 @@ export class CompanionDb extends Dexie {
       packs: 'id, kind, importedAt',
       rangers: 'id, updatedAt',
       state: 'id',
+    })
+    this.version(4).stores({
+      packs: 'id, kind, importedAt',
+      rangers: 'id, updatedAt',
+      state: 'id',
+      party: 'id',
+      partyParts: 'hash',
     })
   }
 }
