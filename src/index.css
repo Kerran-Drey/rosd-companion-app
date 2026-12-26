@@ -173,7 +173,7 @@ h3 { margin: 20px 0 8px; font-size: 1.05rem; }
 .slot-name { flex: 1; }
 .slots .actions button { width: 40px; padding: 0; }
 .slots .actions { margin-left: auto; }
-.uses { display: flex; gap: 6px; }
+.uses { display: flex; flex-wrap: wrap; gap: 6px; }
 .pip { width: 28px; height: 28px; min-height: 0; border-radius: 50%; padding: 0; background: var(--accent); border-color: var(--accent); }
 .pip.spent { background: transparent; border-color: var(--line); }
 textarea { resize: vertical; }

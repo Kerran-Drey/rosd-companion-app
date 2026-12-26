@@ -3,7 +3,7 @@ import type { HookId } from '../../content/hooks.ts'
 import { hasHook, type Library } from '../../content/library.ts'
 import type { Ability, Item } from '../../content/schema.ts'
 import type { CompanionGear } from '../../engine/companion.ts'
-import type { ItemSlots, SlotResult } from '../../engine/slots.ts'
+import { maxUses, type HeldCounts, type ItemSlots, type SlotResult } from '../../engine/slots.ts'
 import type { SpellRings, Spellbook, SpellbookChoices } from '../../engine/spellbook.ts'
 import { Picker } from '../components.tsx'
 import { byName, itemTags, toEntry, type EditorProps } from './shared.ts'
@@ -33,10 +33,7 @@ export function GearEditor({ record, sheet, lib, setRecord, atTable }: EditorPro
 }
 
 /** What the player put in a knife belt, scroll bag, spellbook or spell ring. */
-interface Held extends SpellbookChoices {
-  knivesInBelt?: number
-  scrollsInBag?: number
-}
+type Held = SpellbookChoices & HeldCounts
 
 /** Gear by item slot, for a ranger or a companion. Spent uses and ring spells follow their item when it moves or another is removed. */
 export function SlotList({
@@ -80,8 +77,8 @@ export function SlotList({
     onChange(gear.toSpliced(at, 0, g), uses.toSpliced(at, 0, 0), ringSpells.toSpliced(at, 0, ''))
   const fromLibrary = (id: string): CompanionGear => ({ name: lib.tables.items.byId.get(id)?.name ?? 'Unknown item', itemId: id })
   // One belt, bag and book count, however many are carried.
-  const isFirst = (n: number, hook: HookId) =>
-    gear.findIndex((g) => hasHook(g.itemId ? lib.tables.items.byId.get(g.itemId) : undefined, hook)) === n
+  const items = gear.map((g) => (g.itemId ? lib.tables.items.byId.get(g.itemId) : undefined))
+  const isFirst = (n: number, hook: HookId) => items.findIndex((i) => hasHook(i, hook)) === n
   const picker = (
     <Picker
       entries={entries}
@@ -99,8 +96,8 @@ export function SlotList({
       </p>
       <ol className="slots">
         {gear.map((g, n) => {
-          const item = g.itemId ? lib.tables.items.byId.get(g.itemId) : undefined
-          const max = atTable ? item?.maxUses : undefined
+          const item = items[n]
+          const max = atTable ? maxUses(items, n, held) : undefined
           return (
             <li key={`${g.itemId ?? g.name}-${n}`} data-slot={s.items[n].label} className={s.items[n].over ? 'over' : undefined}>
               <details>
@@ -137,7 +134,7 @@ export function SlotList({
                 <Uses
                   name={item?.name ?? g.name}
                   max={max}
-                  spent={uses[n]}
+                  spent={Math.min(uses[n], max)}
                   onChange={(v) => onChange(gear, uses.with(n, v), ringSpells)}
                 />
               ) : null}

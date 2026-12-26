@@ -383,7 +383,7 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
                 render={() => (
                   <>
                     <PrintCompanionSheet companion={c} sheet={cs} ranger={record.build.name} {...{ lib, showTraits }} />
-                    <CardPages cards={companionCards(cs, lib, printItemTags)} />
+                    <CardPages cards={companionCards(cs, c, lib, printItemTags)} />
                   </>
                 )}
               />

@@ -2,6 +2,7 @@ import type { Library } from '../content/library.ts'
 import type { Ability, Enemy, Item, ItemKind } from '../content/schema.ts'
 import type { CompanionSheet } from '../engine/companion.ts'
 import type { RangerSheet } from '../engine/ranger.ts'
+import { maxUses, type HeldCounts } from '../engine/slots.ts'
 import { itemSpells } from '../engine/spellbook.ts'
 
 /** What a card is about, which sets its colour. */
@@ -56,28 +57,29 @@ function abilityCards(rows: AbilityRow[], owner: string): PrintCard[] {
 }
 
 /** One card per item. Repeats share a card with a count, unless each has its own uses to tick off. */
-function gearCards(items: (Item | undefined)[], tags: (i: Item) => string[], owner: string): PrintCard[] {
+function gearCards(items: (Item | undefined)[], held: HeldCounts, tags: (i: Item) => string[], owner: string): PrintCard[] {
   const cards = new Map<string, PrintCard>()
   items.forEach((item, n) => {
     if (!item?.description) return
-    const key = item.maxUses ? `${item.id}#${n}` : item.id
+    const uses = maxUses(items, n, held)
+    const key = uses ? `${item.id}#${n}` : item.id
     const same = cards.get(key)
     if (same) same.count = (same.count ?? 1) + 1
-    else cards.set(key, { tone: ITEM_TONES[item.kind], kind: 'Gear', name: item.name, text: item.description, tags: tags(item), owner, uses: item.maxUses })
+    else cards.set(key, { tone: ITEM_TONES[item.kind], kind: 'Gear', name: item.name, text: item.description, tags: tags(item), owner, uses })
   })
   return [...cards.values()]
 }
 
-export function rangerCards(sheet: RangerSheet, tags: (i: Item) => string[]): PrintCard[] {
+export function rangerCards(sheet: RangerSheet, held: HeldCounts, tags: (i: Item) => string[]): PrintCard[] {
   const owner = sheet.name || 'Ranger'
   const abilities = [...sheet.classAbilities, ...sheet.abilities.map((a) => ({ name: a.name, ability: a })), ...itemSpells(sheet.spellbook, sheet.rings)]
-  return [...abilityCards(abilities, owner), ...gearCards(sheet.items, tags, owner)]
+  return [...abilityCards(abilities, owner), ...gearCards(sheet.items, held, tags, owner)]
 }
 
-export function companionCards(sheet: CompanionSheet, lib: Library, tags: (i: Item) => string[]): PrintCard[] {
+export function companionCards(sheet: CompanionSheet, held: HeldCounts, lib: Library, tags: (i: Item) => string[]): PrintCard[] {
   const owner = sheet.name || sheet.companion?.name || 'Companion'
   const items = sheet.gear.map((g) => (g.itemId ? lib.tables.items.byId.get(g.itemId) : undefined))
-  return [...abilityCards(sheet.abilities, owner), ...gearCards(items, tags, owner)]
+  return [...abilityCards(sheet.abilities, owner), ...gearCards(items, held, tags, owner)]
 }
 
 /** An enemy type's card, on screen and on paper. */
