@@ -1,9 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
+import type { HookId } from '../../content/hooks.ts'
 import { hasHook, type Library } from '../../content/library.ts'
-import type { Item } from '../../content/schema.ts'
+import type { Ability, Item } from '../../content/schema.ts'
 import type { CompanionGear } from '../../engine/companion.ts'
 import type { ItemSlots, SlotResult } from '../../engine/slots.ts'
-import { Picker, Stepper } from '../components.tsx'
+import type { Spellbook, SpellbookChoices } from '../../engine/spellbook.ts'
+import { Picker } from '../components.tsx'
 import { byName, itemTags, toEntry, type EditorProps } from './shared.ts'
 
 /**
@@ -12,9 +14,6 @@ import { byName, itemTags, toEntry, type EditorProps } from './shared.ts'
  */
 export function GearEditor({ record, sheet, lib, setRecord, atTable }: EditorProps & { atTable: boolean }) {
   const b = record.build
-  const setBuildNum = (key: 'knivesInBelt' | 'scrollsInBag', v: number) => setRecord((r) => ({ ...r, build: { ...r.build, [key]: v } }))
-  const hasBelt = sheet.items.some((i) => hasHook(i, 'throwingKnifeBelt'))
-  const hasBag = sheet.items.some((i) => hasHook(i, 'scrollBag'))
   return (
     <SlotList
       gear={b.items.map((itemId) => ({ name: 'Unknown item', itemId }))}
@@ -25,11 +24,17 @@ export function GearEditor({ record, sheet, lib, setRecord, atTable }: EditorPro
       onChange={(gear, usesSpent) =>
         setRecord((r) => ({ ...r, build: { ...r.build, items: gear.flatMap((g) => g.itemId ?? []) }, play: { ...r.play, usesSpent } }))
       }
-    >
-      {hasBelt && <Stepper label="Knives in the belt" value={b.knivesInBelt} onChange={(v) => setBuildNum('knivesInBelt', v)} />}
-      {hasBag && <Stepper label="Scrolls in the bag" value={b.scrollsInBag} onChange={(v) => setBuildNum('scrollsInBag', v)} />}
-    </SlotList>
+      held={b}
+      spellbook={sheet.spellbook}
+      onHeld={(patch) => setRecord((r) => ({ ...r, build: { ...r.build, ...patch } }))}
+    />
   )
+}
+
+/** What the player put in a knife belt, scroll bag or spellbook. */
+interface Held extends SpellbookChoices {
+  knivesInBelt?: number
+  scrollsInBag?: number
 }
 
 /** Gear by item slot, for a ranger or a companion. Spent uses follow their item when it moves or another is removed. */
@@ -40,8 +45,10 @@ export function SlotList({
   lib,
   atTable,
   freeText,
+  held,
+  spellbook,
   onChange,
-  children,
+  onHeld,
 }: {
   gear: CompanionGear[]
   slots: SlotResult
@@ -51,8 +58,10 @@ export function SlotList({
   atTable: boolean
   /** Allow gear that is not in the library. */
   freeText?: boolean
+  held: Held
+  spellbook?: Spellbook
   onChange: (gear: CompanionGear[], usesSpent: number[]) => void
-  children?: ReactNode
+  onHeld: (patch: Held) => void
 }) {
   const entries = [...lib.tables.items.all].sort((x, y) => x.kind.localeCompare(y.kind) || byName(x, y)).map((i) => toEntry(i, itemTags))
   const uses = gear.map((_, n) => usesSpent[n] ?? 0)
@@ -72,6 +81,9 @@ export function SlotList({
     )
   const insert = (g: CompanionGear, at = gear.length) => onChange(gear.toSpliced(at, 0, g), uses.toSpliced(at, 0, 0))
   const fromLibrary = (id: string): CompanionGear => ({ name: lib.tables.items.byId.get(id)?.name ?? 'Unknown item', itemId: id })
+  // One belt, bag and book count, however many are carried.
+  const isFirst = (n: number, hook: HookId) =>
+    gear.findIndex((g) => hasHook(g.itemId ? lib.tables.items.byId.get(g.itemId) : undefined, hook)) === n
   const picker = (
     <Picker
       entries={entries}
@@ -106,6 +118,20 @@ export function SlotList({
                 {item?.description && <p className="muted">{item.description}</p>}
               </details>
               {hasHook(item, 'herbPouch') && <PouchPicker pouch={s.pouch} lib={lib} onPick={(id) => insert(fromLibrary(id), n + 1)} />}
+              {isFirst(n, 'throwingKnifeBelt') && (
+                <CountMenu label="Knives in the belt" one="knife" many="knives" value={held.knivesInBelt ?? 0} onChange={(v) => onHeld({ knivesInBelt: v })} />
+              )}
+              {isFirst(n, 'scrollBag') && (
+                <CountMenu label="Scrolls in the bag" one="scroll" many="scrolls" value={held.scrollsInBag ?? 0} onChange={(v) => onHeld({ scrollsInBag: v })} />
+              )}
+              {spellbook && isFirst(n, 'spellbook') && (
+                <>
+                  <SpellMenu label="Saved spell" prefix="Saved" options={spellbook.savedOptions} value={spellbook.saved?.id} onChange={(id) => onHeld({ savedSpellId: id })} />
+                  {spellbook.openOptions && (
+                    <SpellMenu label="Open slot" prefix="Open slot" options={spellbook.openOptions} value={spellbook.open?.id} onChange={(id) => onHeld({ openSpellId: id })} />
+                  )}
+                </>
+              )}
               {max ? (
                 <Uses
                   name={item?.name ?? g.name}
@@ -140,7 +166,6 @@ export function SlotList({
           Restore all uses
         </button>
       )}
-      {children}
       {atTable ? (
         <details>
           <summary>Add gear</summary>
@@ -160,13 +185,56 @@ function taggedSlots(item: Item, { slots, label }: ItemSlots): number {
   return slots > 0 || label === 'No slot' ? slots : 1
 }
 
+/** Most knives or scrolls the menu offers. */
+const MENU_COUNT = 12
+
+/** Choose how many knives a belt or scrolls a bag holds. */
+function CountMenu({ label, one, many, value, onChange }: { label: string; one: string; many: string; value: number; onChange: (v: number) => void }) {
+  return (
+    <select className="slot-menu" aria-label={label} value={value} onChange={(e) => onChange(Number(e.target.value))}>
+      {Array.from({ length: Math.max(MENU_COUNT, value) + 1 }, (_, n) => (
+        <option key={n} value={n}>
+          {n} {n === 1 ? one : many}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+/** Choose a spell to keep in the spellbook. The menu shows its label while it is empty. */
+function SpellMenu({
+  label,
+  prefix,
+  options,
+  value,
+  onChange,
+}: {
+  label: string
+  /** Shown before the chosen spell. */
+  prefix: string
+  options: Ability[]
+  value: string | undefined
+  onChange: (id: string | undefined) => void
+}) {
+  return (
+    <select className="slot-menu" aria-label={label} value={value ?? ''} disabled={options.length === 0} onChange={(e) => onChange(e.target.value || undefined)}>
+      <option value="">{value ? 'None' : label}</option>
+      {options.map((a) => (
+        <option key={a.id} value={a.id}>
+          {a.id === value ? `${prefix}: ${a.name}` : a.name}
+        </option>
+      ))}
+    </select>
+  )
+}
+
 /** Choose the herbs a herb pouch holds. */
 function PouchPicker({ pouch, lib, onPick }: { pouch: SlotResult['pouch']; lib: Library; onPick: (id: string) => void }) {
   const count = `${pouch.held} of ${pouch.room} herbs`
   if (pouch.held >= pouch.room) return <span className="muted">{count}</span>
   const herbs = lib.tables.items.all.filter((i) => i.kind === 'herb').sort(byName)
   return (
-    <select className="pouch-picker" aria-label="Put a herb in the pouch" value="" onChange={(e) => e.target.value && onPick(e.target.value)}>
+    <select className="slot-menu" aria-label="Put a herb in the pouch" value="" onChange={(e) => e.target.value && onPick(e.target.value)}>
       <option value="">{count}: add…</option>
       {herbs.map((h) => (
         <option key={h.id} value={h.id}>

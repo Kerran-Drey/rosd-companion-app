@@ -165,7 +165,7 @@ h3 { margin: 20px 0 8px; font-size: 1.05rem; }
 .slots > li[data-slot]::before { content: attr(data-slot); font-style: italic; width: 5em; flex: none; color: var(--muted); }
 .add-extras { align-items: flex-start; margin-top: 10px; }
 .add-extras .add-area { flex-basis: 100%; }
-.slots .pouch-picker { width: auto; max-width: 12rem; }
+.slots .slot-menu { width: auto; max-width: 13rem; }
 .starting-skill { display: grid; gap: 4px; margin-top: 8px; }
 .slots > li.over::before { color: var(--danger); }
 .slots details { flex: 1; min-width: 10em; background: none; border: 0; padding: 0; margin: 0; }
@@ -402,7 +402,7 @@ form h4 { margin: 12px 0 0; }
 .char-sheet .slots > li { padding: 4px var(--pad); }
 .slots > li.slot-empty { justify-content: flex-start; min-height: var(--row, 40px); }
 .char-sheet .slots details { background: none; }
-@media (min-width: 640px) and (pointer: fine) { .char-sheet .slots .actions button { width: 32px; min-height: 32px; } .char-sheet .slots .pouch-picker { height: 32px; min-height: 32px; padding-block: 0; } }
+@media (min-width: 640px) and (pointer: fine) { .char-sheet .slots .actions button { width: 32px; min-height: 32px; } .char-sheet .slots .slot-menu { height: 32px; min-height: 32px; padding-block: 0; } }
 .char-sheet textarea { border: 0; border-radius: 0; flex: 1; min-height: 6rem; padding: 8px var(--pad); background: transparent; }
 .char-sheet details { border-radius: 4px; }
 .char-sheet .note { margin: 0; padding: 8px var(--pad); border-radius: 0; border-width: 1px 0; }

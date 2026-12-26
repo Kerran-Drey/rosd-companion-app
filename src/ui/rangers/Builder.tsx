@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { hasHook } from '../../content/library.ts'
+import { OPEN_SLOT_COST } from '../../engine/ranger.ts'
 import { IMPROVABLE_STATS, SKILL_KEYS, SKILL_LABELS, STAT_LABELS } from '../../engine/types.ts'
 import { Entry, Picker, Stepper, Toggle } from '../components.tsx'
 import { Portrait } from '../Portrait.tsx'
@@ -240,6 +241,13 @@ function TraitsStep({ record, sheet, lib, rules, setBuild }: EditorProps) {
             ))}
           </ul>
         </div>
+      )}
+      {has('spellbookCaster') && (
+        <Toggle
+          label={`Buy the spellbook's open slot (${fmt(OPEN_SLOT_COST)} build point). Pick its spell on the spellbook in your gear.`}
+          checked={!!b.spellbookOpenSlot}
+          onChange={(v) => setBuild((x) => ({ ...x, spellbookOpenSlot: v || undefined }))}
+        />
       )}
       {has('favouredWeapon') && (
         <label>
