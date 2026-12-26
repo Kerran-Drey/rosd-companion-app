@@ -12,12 +12,5 @@
     "bindings": [{ "name": "ROOMS", "class_name": "PartyRoom" }]
   },
   // SQLite-backed rooms are the kind the free plan includes.
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PartyRoom"] }],
-  // Cloudflare builds a separate copy for each pull request, with its own rooms. It needs this block.
-  "previews": {
-    "vars": { "ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:4173" },
-    "durable_objects": {
-      "bindings": [{ "name": "ROOMS", "class_name": "PartyRoom" }]
-    }
-  }
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PartyRoom"] }]
 }
