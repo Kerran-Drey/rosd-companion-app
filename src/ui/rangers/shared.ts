@@ -1,6 +1,7 @@
 import type { Library } from '../../content/library.ts'
 import type { Ability, Item, ItemKind, Limitation, Trait } from '../../content/schema.ts'
 import { STARTING_SKILL_BONUS, type CompanionSheet } from '../../engine/companion.ts'
+import { spellbookSpells } from '../../engine/spellbook.ts'
 import type { RangerBuild, RangerSheet } from '../../engine/ranger.ts'
 import type { CompanionProgressionRow, RulesTables } from '../../engine/rules.ts'
 import { SKILL_LABELS, STAT_LABELS, type SkillKey } from '../../engine/types.ts'
@@ -103,6 +104,7 @@ export function rangerAbilityRows(sheet: RangerSheet): { key: string; name: stri
   return [
     ...sheet.classAbilities.map((a) => ({ key: `class:${a.name}`, name: a.name, description: a.description, tags: ['class'] })),
     ...sheet.abilities.map((a, n) => ({ key: `${a.id}#${n}`, name: a.name, description: a.description, tags: abilityTags(a) })),
+    ...spellbookSpells(sheet.spellbook).map(({ key, name, ability }) => ({ key, name, description: ability.description, tags: abilityTags(ability) })),
   ]
 }
 

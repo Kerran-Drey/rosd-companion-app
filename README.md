@@ -127,8 +127,9 @@ npm run build      # production build in dist/
   XP costs, the level bonus rotation, recruitment multipliers, stat caps,
   item slots, gear and injury effects. They come from the player's rulebook
   too. A pack can carry them, or they can be loaded as their own JSON file.
-  Three small ones are in the code: herbs per pouch (`slots.ts`), and a
-  companion's extra slots and starting skill bonus (`companion.ts`).
+  A few small ones are in the code: herbs per pouch (`slots.ts`), the cost of a
+  spellbook's open slot (`ranger.ts`), and a companion's extra slots and
+  starting skill bonus (`companion.ts`).
 - **Rule hooks** (`src/content/hooks.ts`) link the few entries that need code,
   such as the trait that cancels the heavy armour Move penalty. The code holds
   only the SHA-256 of each name; the hook attaches when an imported entry's

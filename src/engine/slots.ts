@@ -63,13 +63,20 @@ const isScroll = (item: Item | undefined) => item?.kind === 'scroll' || hasHook(
  * - herbs in a herb pouch take none;
  * - one spellbook is free for a spellbook caster, and a favoured weapon or
  *   piece of equipment takes one slot less;
- * - what is in a knife belt or scroll bag counts towards the belt or bag.
+ * - knives in a knife belt and scrolls in a scroll bag count like loose ones,
+ *   but the belt or bag takes the slots for them.
  */
 export function computeSlots(input: SlotInput, rules: { itemSlots: RulesTables['itemSlots'] }): SlotResult {
   const cfg = rules.itemSlots
   const { items, fixed = [] } = input
   const traitActive = (hook: Parameters<typeof hasHook>[1]) => input.traits.some((t) => hasHook(t, hook))
   const slots = items.map((item, n) => fixed[n]?.slots ?? ownSlots(item))
+  /** Add what a belt or bag holds after the listed items, each taking a slot for now. Returns the positions. */
+  const unpack = (holder: number, count = 0) => (holder < 0 ? [] : Array.from({ length: count }, () => slots.push(1) - 1))
+  const belt = items.findIndex((i) => hasHook(i, 'throwingKnifeBelt'))
+  const inBelt = unpack(belt, input.knivesInBelt)
+  const bag = items.findIndex((i) => hasHook(i, 'scrollBag'))
+  const inBag = unpack(bag, input.scrollsInBag)
   /** By position: the item whose slot this one shares. */
   const sharesWith = new Map<number, number>()
   const inPouch = new Set<number>()
@@ -96,7 +103,7 @@ export function computeSlots(input: SlotInput, rules: { itemSlots: RulesTables['
   }
 
   const perKnifeSlot = traitActive('throwingKnifeMaster') ? cfg.throwingKnivesPerSlotForMaster : 1
-  const knives = loose((i) => hasHook(i, 'throwingKnife'))
+  const knives = [...loose((i) => hasHook(i, 'throwingKnife')), ...inBelt]
   const daggers = loose((i) => hasHook(i, 'dagger'))
   // One of them is free: the dagger, when the knives need as many slots without the free one.
   const needed = (count: number) => Math.ceil(count / perKnifeSlot)
@@ -105,23 +112,21 @@ export function computeSlots(input: SlotInput, rules: { itemSlots: RulesTables['
   else if (cfg.firstThrowingKnifeFree && knives.length) slots[knives.shift()!] = 0
   share(knives, perKnifeSlot)
 
-  if (traitActive('scrollmaster')) share(loose(isScroll), cfg.scrollsPerSlotForScrollmaster)
+  if (traitActive('scrollmaster')) share([...loose(isScroll), ...inBag], cfg.scrollsPerSlotForScrollmaster)
 
   if (traitActive('spellbookCaster')) oneLess((i) => hasHook(i, 'spellbook'))
   if (traitActive('favouredWeapon')) oneLess((i) => i.id === input.favouredWeaponId)
   if (traitActive('favouredMagicalEquipment')) oneLess((i) => i.id === input.favouredEquipmentId)
 
-  const belt = items.findIndex((i) => hasHook(i, 'throwingKnifeBelt'))
-  if (belt >= 0) slots[belt] += needed(Math.max(0, (input.knivesInBelt ?? 0) - 1))
-  const bag = items.findIndex((i) => hasHook(i, 'scrollBag'))
-  if (bag >= 0) slots[bag] += Math.ceil((input.scrollsInBag ?? 0) / (traitActive('scrollmaster') ? cfg.scrollsPerSlotForScrollmaster : 1))
+  for (const n of inBelt) slots[belt] += slots[n]
+  for (const n of inBag) slots[bag] += slots[n]
 
   const extra =
     input.traits.reduce((s, t) => s + t.slotModifier, 0) + items.reduce((s, i) => s + Math.max(0, (i?.slotModifier ?? 0) - 1), 0)
   const total = Math.max(cfg.minSlots, Math.min(cfg.maxSlots, cfg.baseSlots + extra))
 
   let taken = 0
-  const placed = slots.map((n, k): ItemSlots => {
+  const placed = slots.slice(0, items.length).map((n, k): ItemSlots => {
     if (n === 0) {
       return { slots: 0, label: fixed[k]?.label ?? (inPouch.has(k) ? 'In pouch' : 'No slot'), over: false }
     }
@@ -129,7 +134,7 @@ export function computeSlots(input: SlotInput, rules: { itemSlots: RulesTables['
     taken += n
     return { slots: n, label: n === 1 ? `Slot ${first}` : `Slots ${first}–${taken}`, over: taken > total }
   })
-  for (const [n, k] of sharesWith) placed[n] = { ...placed[k], slots: 0 }
+  for (const [n, k] of sharesWith) if (n < items.length) placed[n] = { ...placed[k], slots: 0 }
 
   const warnings: Warning[] = []
   if (taken > total) {

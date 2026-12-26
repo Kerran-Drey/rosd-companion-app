@@ -5,6 +5,7 @@ import type { Ability, Injury, Item, Limitation, RangerClass, Trait } from '../c
 import { computeRecruitment, type RecruitmentResult } from './recruitment.ts'
 import type { LevelBonus, RulesTables, StatDelta } from './rules.ts'
 import { computeSlots, type SlotResult } from './slots.ts'
+import { computeSpellbook, type Spellbook, type SpellbookChoices } from './spellbook.ts'
 import {
   IMPROVABLE_STATS,
   SKILL_KEYS,
@@ -39,7 +40,7 @@ export interface RangerConditions {
 }
 
 /** Everything the player chooses. All content is referenced by id. */
-export interface RangerBuild {
+export interface RangerBuild extends SpellbookChoices {
   name: string
   startingLevel: number
   classId?: string
@@ -58,6 +59,8 @@ export interface RangerBuild {
   favouredEquipmentId?: string
   knivesInBelt: number
   scrollsInBag: number
+  /** The spellbook caster trait's open spell slot was bought. */
+  spellbookOpenSlot?: boolean
   /** Permanent injury ids; an injury taken twice is listed twice. */
   injuries: string[]
   conditions: RangerConditions
@@ -116,6 +119,8 @@ export interface RangerSheet {
   classTraitIds: string[]
   items: Item[]
   slots: SlotResult
+  /** Missing when none is carried. */
+  spellbook?: Spellbook
   recruitment: RecruitmentResult
   baseRecruitmentPoints: number
   warnings: Warning[]
@@ -152,6 +157,9 @@ export function diseaseEffect(rules: RulesTables): StatDelta {
   return rules.conditions.diseased ?? rules.conditions.poisonedOrDiseased ?? {}
 }
 
+/** Build points for a spellbook caster's open spell slot, on top of the trait. */
+export const OPEN_SLOT_COST = 1
+
 const ALTERNATIVES: Record<LevelBonus, LevelChoice['kind'][]> = {
   skills: ['skills', 'buyOffLimitation'],
   stats: ['stats', 'trait', 'buyOffLimitation'],
@@ -174,6 +182,14 @@ export function computeRanger(build: RangerBuild, ctx: RangerContext, lib: Libra
   const cls: RangerClass | undefined = build.classId ? t.classes.byId.get(build.classId) : undefined
   if (build.classId && !cls) {
     warnings.push({ code: 'content.missing', message: `Unknown class "${build.classId}".` })
+  }
+
+  const xp = Math.max(0, ctx.campaignXp) + xpForLevel(build.startingLevel, rules)
+  const level = levelForXp(xp, rules)
+  const classTraits: Trait[] = []
+  for (const f of cls?.traits ?? []) {
+    const tr = (f.ref && t.traits.byId.get(f.ref)) || t.traits.byHash.get(f.nameHash)
+    if (tr) classTraits.push(tr)
   }
 
   // --- Build points -------------------------------------------------------
@@ -220,7 +236,9 @@ export function computeRanger(build: RangerBuild, ctx: RangerContext, lib: Libra
   }
 
   const chosenTraits = lookup(t.traits.byId, build.traitIds, 'trait', warnings)
-  const traitBp = sum(chosenTraits.map((tr) => tr.buildPoints))
+  const reachedTraits = build.levels.slice(0, level).map((l) => (l?.kind === 'trait' ? t.traits.byId.get(l.traitId) : undefined))
+  const openSlot = !!build.spellbookOpenSlot && [...classTraits, ...chosenTraits, ...reachedTraits].some((tr) => hasHook(tr, 'spellbookCaster'))
+  const traitBp = sum(chosenTraits.map((tr) => tr.buildPoints)) + (openSlot ? OPEN_SLOT_COST : 0)
   if (traitBp > c.maxTraitBuildPoints) {
     warnings.push({ code: 'traits.tooManyBp', message: `Only ${c.maxTraitBuildPoints} build points can go into traits.` })
   }
@@ -251,9 +269,7 @@ export function computeRanger(build: RangerBuild, ctx: RangerContext, lib: Libra
   }
 
   // --- XP and level -------------------------------------------------------
-  const xp = Math.max(0, ctx.campaignXp) + xpForLevel(build.startingLevel, rules)
   const progress = xpProgress(xp, rules)
-  const level = levelForXp(xp, rules)
 
   // --- Level-ups ----------------------------------------------------------
   const levelStats = emptyStats()
@@ -320,11 +336,6 @@ export function computeRanger(build: RangerBuild, ctx: RangerContext, lib: Libra
   }
 
   // --- Traits and limitations ---------------------------------------------
-  const classTraits: Trait[] = []
-  for (const f of cls?.traits ?? []) {
-    const tr = (f.ref && t.traits.byId.get(f.ref)) || t.traits.byHash.get(f.nameHash)
-    if (tr) classTraits.push(tr)
-  }
   const levelTraits = lookup(t.traits.byId, levelTraitIds, 'trait', warnings)
   const classTraitIds = new Set(classTraits.map((tr) => tr.id))
   for (const tr of [...chosenTraits, ...levelTraits]) {
@@ -472,6 +483,7 @@ export function computeRanger(build: RangerBuild, ctx: RangerContext, lib: Libra
     classTraitIds: classTraits.map((tr) => tr.id),
     items,
     slots,
+    spellbook: computeSpellbook(items, [...classAbilities.map((a) => a.ability), ...abilities], build, openSlot, lib),
     recruitment,
     baseRecruitmentPoints,
     warnings,

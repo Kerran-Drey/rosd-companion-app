@@ -82,6 +82,22 @@ describe('item slots', () => {
     expect(taken({ items: [rope], traits: [favoured], favouredWeaponId: 'item:2h' })).toBe(1)
   })
 
+  it('counts belt knives and bagged scrolls together with loose ones', () => {
+    for (const traits of [[], [master, scrollmaster]]) {
+      for (let n = 0; n <= 7; n++) {
+        const held = (loose: number) => ({
+          knives: taken({ items: [belt, ...Array(loose).fill(knife)], knivesInBelt: n - loose, traits }),
+          scrolls: taken({ items: [bag, ...Array(loose).fill(scroll)], scrollsInBag: n - loose, traits }),
+        })
+        const single = { knives: taken({ items: Array(n).fill(knife), traits }), scrolls: taken({ items: Array(n).fill(scroll), traits }) }
+        expect(held(0)).toEqual(single)
+        expect(held(Math.min(1, n))).toEqual(single)
+      }
+    }
+    expect(labels({ items: [rope, belt], knivesInBelt: 3 })).toEqual(['Slot 1', 'Slots 2–3'])
+    expect(taken({ items: [rope], knivesInBelt: 3 })).toBe(1)
+  })
+
   it('charges extra belt knives a slot each, or half a slot for a master', () => {
     expect(taken({ items: [belt], knivesInBelt: 1 })).toBe(0)
     expect(taken({ items: [belt], knivesInBelt: 4 })).toBe(3)

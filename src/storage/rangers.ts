@@ -46,6 +46,9 @@ export const buildSchema = z.object({
   favouredEquipmentId: z.string().optional(),
   knivesInBelt: z.number().int().min(0),
   scrollsInBag: z.number().int().min(0),
+  spellbookOpenSlot: z.boolean().optional(),
+  savedSpellId: z.string().optional(),
+  openSpellId: z.string().optional(),
   injuries: z.array(z.string()),
   conditions: z.preprocess(
     upgradeConditions,
@@ -75,6 +78,10 @@ export const companionStateSchema = z.object({
   progressionChoices: z.record(z.string(), z.string()).default({}),
   /** The companion's gear. Missing until first edited: then it starts from the companion's listed gear. */
   gear: z.array(z.object({ name: z.string(), itemId: z.string().optional() })).optional(),
+  knivesInBelt: z.number().int().min(0).optional(),
+  scrollsInBag: z.number().int().min(0).optional(),
+  /** The spell saved in the companion's spellbook. */
+  savedSpellId: z.string().optional(),
   /** The skill the player raised when the companion joined. */
   startingSkill: z.enum(SKILL_KEYS).optional(),
   /** Uses spent per gear entry, by position. */

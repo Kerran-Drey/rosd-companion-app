@@ -5,6 +5,7 @@ import { POISON_NOTE } from './ranger.ts'
 import type { CompanionProgressionRow, RulesTables } from './rules.ts'
 import { readNumber } from './numbers.ts'
 import { computeSlots, type FixedSlots, type SlotResult } from './slots.ts'
+import { computeSpellbook, spellbookSpells, type Spellbook, type SpellbookChoices } from './spellbook.ts'
 import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, type SkillKey, type StatKey, type Stats, type Warning } from './types.ts'
 
 /** Items a companion can carry on top of its own equipment, one slot each. */
@@ -12,7 +13,7 @@ const COMPANION_SLOTS = 2
 /** Bonus to one skill of the player's choice when a companion joins. */
 export const STARTING_SKILL_BONUS = 3
 
-export interface CompanionState {
+export interface CompanionState extends SpellbookChoices {
   /** Player's name for this companion. */
   name: string
   companionId: string
@@ -30,6 +31,8 @@ export interface CompanionState {
   /** Reward choices by the table row's points: a stat, skill key or ability id. */
   progressionChoices?: Record<string, string>
   gear?: CompanionGear[]
+  knivesInBelt?: number
+  scrollsInBag?: number
   /** The skill the player raised when the companion joined. */
   startingSkill?: SkillKey
   /** The companion's traits. Missing until first edited: then they start from the companion's listing. */
@@ -46,7 +49,7 @@ export interface CompanionAbility {
   key: string
   name: string
   ability?: Ability
-  from: 'listed' | 'progression' | 'added'
+  from: 'listed' | 'progression' | 'added' | 'spellbook'
 }
 
 export interface CompanionTrait {
@@ -85,6 +88,7 @@ export interface CompanionSheet {
   progression: { steps: ProgressionStep[]; next: number | undefined }
   gear: CompanionGear[]
   slots: SlotResult
+  spellbook?: Spellbook
   /** Skills the starting bonus can go to: any that the listing doesn't have. None for an animal. */
   startingSkillOptions: SkillKey[]
   recruitmentCost: number | null
@@ -134,7 +138,7 @@ function describedSlots(companion: Companion | undefined): number {
  * A companion's item slots. Its own equipment takes none. A magic version of
  * something it is equipped with takes one, whatever its size.
  */
-function companionSlots(gear: CompanionGear[], companion: Companion | undefined, traits: CompanionTrait[], lib: Library, rules: RulesTables): SlotResult {
+function companionSlots(state: CompanionState, gear: CompanionGear[], companion: Companion | undefined, traits: CompanionTrait[], lib: Library, rules: RulesTables): SlotResult {
   const own = startingGear(companion, lib)
   const item = (g: CompanionGear) => (g.itemId ? lib.tables.items.byId.get(g.itemId) : undefined)
   const kinds = new Set(own.flatMap((g) => item(g)?.nameHash ?? []))
@@ -147,7 +151,7 @@ function companionSlots(gear: CompanionGear[], companion: Companion | undefined,
     return { slots: 0, label: 'Equipment' }
   })
   return computeSlots(
-    { items: gear.map(item), traits: traits.flatMap((t) => t.trait ?? []), fixed },
+    { items: gear.map(item), traits: traits.flatMap((t) => t.trait ?? []), fixed, knivesInBelt: state.knivesInBelt, scrollsInBag: state.scrollsInBag },
     {
       itemSlots: {
         ...rules.itemSlots,
@@ -211,7 +215,7 @@ export function computeCompanion(state: CompanionState, lib: Library, rules: Rul
   const gear = state.gear ?? startingGear(companion, lib)
   const traitList = state.traits ?? withHardship(startingTraits(companion, lib), state.hardy, lib)
   const traits: CompanionTrait[] = traitList.map((t) => ({ name: t.name, trait: t.itemId ? lib.tables.traits.byId.get(t.itemId) : undefined }))
-  const slots = companionSlots(gear, companion, traits, lib, rules)
+  const slots = companionSlots(state, gear, companion, traits, lib, rules)
   const hardy = traits.some((t) => hasHook(t.trait, 'endureHardship'))
   if (!companion) {
     warnings.push({ code: 'content.missing', message: `Unknown companion "${state.companionId}".` })
@@ -282,6 +286,10 @@ export function computeCompanion(state: CompanionState, lib: Library, rules: Rul
     const ability = lib.tables.abilities.byId.get(id)
     abilities.push({ key: `added:${id}#${n}`, name: ability?.name ?? 'Unknown ability', ability, from: 'added' })
   })
+  // A companion has no build points to buy an open slot with.
+  const items = gear.map((g) => (g.itemId ? lib.tables.items.byId.get(g.itemId) : undefined))
+  const spellbook = computeSpellbook(items, abilities.map((a) => a.ability), state, false, lib)
+  abilities.push(...spellbookSpells(spellbook).map((a) => ({ ...a, from: 'spellbook' as const })))
   for (const id of state.injuries) {
     const injury = lib.tables.injuries.byId.get(id)
     for (const hook of injury?.hooks ?? []) {
@@ -314,6 +322,7 @@ export function computeCompanion(state: CompanionState, lib: Library, rules: Rul
     progression: { steps, next },
     gear,
     slots,
+    spellbook,
     startingSkillOptions,
     recruitmentCost: companion.recruitmentCost,
     warnings,

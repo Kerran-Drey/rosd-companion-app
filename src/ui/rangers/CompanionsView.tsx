@@ -257,6 +257,9 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
                     lib={lib}
                     atTable
                     freeText
+                    held={c}
+                    spellbook={cs.spellbook}
+                    onHeld={(patch) => setCompanion(n, (x) => ({ ...x, ...patch }))}
                     onChange={(gear, usesSpent) => setCompanion(n, (x) => ({ ...x, gear, usesSpent }))}
                   />
                 </div>
