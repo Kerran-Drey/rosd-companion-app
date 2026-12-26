@@ -10,6 +10,8 @@ export interface SpellbookChoices {
 }
 
 export interface Spellbook {
+  /** The item's name, from the player's own content. */
+  name: string
   saved?: Ability
   open?: Ability
   /** Spells that can be saved: the ones the character knows without the book. */
@@ -26,11 +28,13 @@ export function computeSpellbook(
   openSlot: boolean,
   lib: Library,
 ): Spellbook | undefined {
-  if (!items.some((i) => hasHook(i, 'spellbook'))) return undefined
+  const book = items.find((i) => hasHook(i, 'spellbook'))
+  if (!book) return undefined
   const byName = (a: Ability, b: Ability) => a.name.localeCompare(b.name)
   const savedOptions = [...new Set(known)].filter((a): a is Ability => !!a?.isSpell).sort(byName)
   const openOptions = openSlot ? lib.tables.abilities.all.filter((a) => a.isSpell && !a.classOnly).sort(byName) : undefined
   return {
+    name: book.name,
     saved: savedOptions.find((a) => a.id === choices.savedSpellId),
     open: openOptions?.find((a) => a.id === choices.openSpellId),
     savedOptions,
@@ -40,7 +44,8 @@ export function computeSpellbook(
 
 /** The spells the book adds, named for where they come from. */
 export function spellbookSpells(book: Spellbook | undefined): { key: string; name: string; ability: Ability }[] {
+  if (!book) return []
   const spell = (from: string, label: string, a: Ability | undefined) =>
     a ? [{ key: `${from}:${a.id}`, name: `${a.name} (${label})`, ability: a }] : []
-  return [...spell('saved', 'Saved', book?.saved), ...spell('spellbook', 'Spellbook', book?.open)]
+  return [...spell('saved', 'Saved', book.saved), ...spell('spellbook', book.name, book.open)]
 }

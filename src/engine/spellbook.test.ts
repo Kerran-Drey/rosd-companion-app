@@ -9,7 +9,7 @@ const ability = (name: string, extra: Partial<Ability> = {}): Ability => ({
 })
 const lib = testLibrary({
   abilities: [ability('Spark'), ability('Mist'), ability('Secret', { classOnly: true }), ability('Kick', { isSpell: false })],
-  items: [hookedItem('item:book', ['spellbook']), hookedItem('item:rope', [])],
+  items: [hookedItem('item:book', ['spellbook'], { name: 'Tome' }), hookedItem('item:rope', [])],
   traits: [hookedTrait('trait:caster', ['spellbookCaster'], { buildPoints: 1 })],
 })
 const sheet = (b: Partial<RangerBuild>) =>
@@ -31,7 +31,7 @@ describe('spellbook', () => {
   it('has an open slot for any spell but a class one, once bought', () => {
     const bought = { traitIds: ['trait:caster'], spellbookOpenSlot: true, openSpellId: 'Mist' }
     expect(names(sheet(bought).spellbook?.openOptions)).toEqual(['Mist', 'Spark'])
-    expect(spells({ ...bought, savedSpellId: 'Spark' })).toEqual(['Spark (Saved)', 'Mist (Spellbook)'])
+    expect(spells({ ...bought, savedSpellId: 'Spark' })).toEqual(['Spark (Saved)', 'Mist (Tome)'])
     expect(spells({ ...bought, openSpellId: 'Secret' })).toEqual([])
     expect(spells({ ...bought, spellbookOpenSlot: false })).toEqual([])
     expect(names(sheet(bought).spellbook?.savedOptions)).toEqual(['Spark'])
