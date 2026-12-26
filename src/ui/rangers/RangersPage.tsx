@@ -23,7 +23,7 @@ const VIEWS: [View, string][] = [
   ['companions', 'Companions'],
 ]
 
-export function RangersPage({ library, rangers }: { library: LibraryState; rangers: RangersState }) {
+export function RangersPage({ library, rangers, linked }: { library: LibraryState; rangers: RangersState; linked: boolean }) {
   const [openId, setOpenId] = useState<string>()
   const [openCompanion, setOpenCompanion] = useState<number>()
   const [message, setMessage] = useState<string>()
@@ -163,7 +163,7 @@ export function RangersPage({ library, rangers }: { library: LibraryState; range
           </ul>
         </>
       )}
-      <p className="muted">Rangers are saved on this device. A ranger file holds only ids and your choices, so it is safe to share.</p>
+      <p className="muted">{linked ? 'These rangers belong to the linked party, and every member can change them.' : 'Rangers are saved on this device.'} A ranger file holds only ids and your choices, so it is safe to share.</p>
     </section>
   )
 }
@@ -188,12 +188,12 @@ function RangerEditor({
   const setRecord = useCallback(
     (f: (r: RangerRecord) => RangerRecord) => {
       const next = f(record)
-      update(next.build === record.build ? next : { ...next, build: syncRareTraits(record.build, next.build, lib) })
+      update(next.build === record.build ? next : { ...next, build: syncRareTraits(record.build, next.build, lib) }, record)
     },
     [update, record, lib],
   )
   const setBuild = useCallback(
-    (f: (b: RangerBuild) => RangerBuild) => update({ ...record, build: syncRareTraits(record.build, f(record.build), lib) }),
+    (f: (b: RangerBuild) => RangerBuild) => update({ ...record, build: syncRareTraits(record.build, f(record.build), lib) }, record),
     [update, record, lib],
   )
   const sheet = computeRanger(record.build, { players: record.players, campaignXp: record.campaignXp }, lib, rules)

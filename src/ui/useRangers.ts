@@ -6,15 +6,18 @@ export interface RangersState {
   rangers: RangerRecord[]
   loading: boolean
   error: string | undefined
-  /** Update a ranger in memory at once and save it shortly after. */
-  update: (ranger: RangerRecord) => void
+  /**
+   * Update a ranger at once and save it shortly after. `base` is the ranger the
+   * change was made to: in a linked party only the fields that differ are written.
+   */
+  update: (ranger: RangerRecord, base: RangerRecord) => void
   add: (ranger: RangerRecord) => Promise<void>
   remove: (id: string) => Promise<void>
 }
 
 const SAVE_DELAY_MS = 300
 
-export function useRangers(): RangersState {
+export function useRangers(): RangersState & { reload: () => Promise<void> } {
   const [rangers, setRangers] = useState<RangerRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string>()
@@ -71,5 +74,8 @@ export function useRangers(): RangersState {
     setRangers((rs) => rs.filter((r) => r.id !== id))
   }, [])
 
-  return { rangers, loading, error, update, add, remove }
+  /** Read the rangers again after something else saved them. */
+  const reload = useCallback(async () => setRangers(await listRangers()), [])
+
+  return { rangers, loading, error, update, add, remove, reload }
 }

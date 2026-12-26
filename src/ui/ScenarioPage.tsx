@@ -57,7 +57,7 @@ export function ScenarioPage({
     setCampaign((c) => ({ ...c, scenarios: addScenarioToLog(c.scenarios, { title: scenario.title.trim(), xp, notes: notes || undefined }) }))
     setScenario((s) => ({ ...s, addedToCampaign: true }))
     if (toRangers) {
-      for (const r of rangers.rangers) rangers.update({ ...r, campaignXp: r.campaignXp + xp })
+      for (const r of rangers.rangers) rangers.update({ ...r, campaignXp: r.campaignXp + xp }, r)
     }
     const added = [xp ? `${xp} XP` : '', notes ? 'the notes' : ''].filter(Boolean).join(' and ')
     setMessage(`Added ${added} to the campaign log${xp && toRangers && rangers.rangers.length ? ', and the XP to every ranger' : ''}.`)

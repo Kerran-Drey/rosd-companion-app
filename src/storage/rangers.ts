@@ -64,6 +64,8 @@ export const buildSchema = z.object({
 })
 
 export const companionStateSchema = z.object({
+  /** Set in a linked party, to tell entries of a list apart. */
+  uid: z.string().optional(),
   name: z.string(),
   companionId: z.string(),
   injuries: z.array(z.string()),

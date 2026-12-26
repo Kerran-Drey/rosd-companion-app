@@ -30,3 +30,4 @@ fixtures/private/
 *.csv
 *.pdf
 *.xlsx
+.wrangler

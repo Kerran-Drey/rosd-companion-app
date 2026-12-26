@@ -7,7 +7,7 @@ sheets, levelling, companions and campaign tracking at the table.
 from the books are in this repository or in the build. Each player supplies
 their own, by pointing the app at their own rulebook PDFs or by importing the
 Database tab of their character sheet. Everything they import stays on their
-device.
+device, unless they start a linked party and share it with their players.
 
 The one exception is the author's own homebrew, which ships built in: the
 Blood Knight class (with its traits, limitations, Vampiric Bite and Swarm of
@@ -20,7 +20,7 @@ Bats), the Throwing Knife Belt and Scroll Bag items, and a plain Scroll.
 | 1 | Rules engine ported from the sheet, with tests | done |
 | 2 | Personal content pack from the sheet's Database tab | done |
 | 3 | Ranger builder and playable sheet | done |
-| 4 | Campaign, encounters, linked party sessions | started (party XP only) |
+| 4 | Campaign, encounters, linked party sessions | done; linked parties need the sync server (see below) |
 | 5 | PDF importer | Deluxe Edition and A Gathering of Heroes |
 | 6 | Publish | planned |
 
@@ -103,6 +103,53 @@ PDF" or a printer (`src/print`, `src/ui/print`).
 
 A ranger can be exported as a `.ranger.json` file. It holds only content ids
 and the player's choices, never book text.
+
+## Linked parties
+
+One player starts a party on the **Party** tab and sends the invite link to the
+others. Nobody needs an account, and only the player who starts it needs the
+books.
+
+- **Shared and synced:** ranger sheets, the current scenario and the campaign.
+  Every member can edit all of it, offline too. Only the fields a player changed
+  are written, so edits to other sheets or fields are kept. If two players
+  change the same field, one of the two values stays.
+- **Content:** the party plays with the content of the player who started it
+  (packs, rule notes and enemy portraits). It goes to the other members live and
+  encrypted, from any connected member who has it, and the server does not store
+  it. It is removed from a guest's device on leaving.
+- **Encryption:** the invite link ends in `#party=<secret>`. Browsers never send
+  that part. The room address and the AES-GCM key are both derived from it, so
+  the server cannot read anything. Anyone with the link can read and change
+  everything; *Replace link* moves the party to a new one.
+- A device can be in one party at a time. Its own rangers and campaign stay
+  apart and come back on leaving.
+
+The code is in `src/party`: `doc.ts` (records in a Yjs document), `session.ts`
+(syncing), `content.ts` (handing over content), `crypto.ts` and `manager.ts`.
+
+### The sync server
+
+`server/` is a Cloudflare Worker with one SQLite-backed Durable Object per
+party, which fits the free plan. It keeps an encrypted log of changes that members
+replace with a snapshot when it gets long, and deletes a party nobody opened for
+a year. A member who returns after that restores it from their own copy.
+
+To run it locally: `cd server && npm install && npm run dev`, then start the app
+with `VITE_SYNC_URL=http://localhost:8787 npm run dev`. `npm run check` in
+`server/` tests the running server.
+
+To deploy it from the Cloudflare dashboard:
+
+1. **Workers & Pages › Create application › GitHub**, and pick this repository.
+2. Name it `rosd-companion-sync`, set the root directory to `server`, leave the
+   build command empty and the deploy command at `npx wrangler deploy`.
+3. **Save and Deploy**. Later pushes to `main` deploy on their own.
+4. Put the Worker's `https://….workers.dev` address in `.env.production` as
+   `VITE_SYNC_URL`. Until then the app hides the Party tab.
+
+To host the app elsewhere, add its address to `ALLOWED_ORIGINS` in
+`server/wrangler.jsonc`.
 
 ## Stack
 

@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Must match the Worker's name in the Cloudflare dashboard.
+  "name": "rosd-companion-sync",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "vars": {
+    "ALLOWED_ORIGINS": "https://kerran-drey.github.io,http://localhost:5173,http://localhost:4173"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "PartyRoom" }]
+  },
+  // SQLite-backed rooms are the kind the free plan includes.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PartyRoom"] }]
+}

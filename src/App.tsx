@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { followAliases } from './content/library.ts'
 import { CampaignPage } from './ui/CampaignPage.tsx'
 import { AppVersion, UpdateBanner } from './ui/AppVersion.tsx'
@@ -7,18 +7,21 @@ import { ImportBanner } from './ui/PdfImport.tsx'
 import { RangersPage } from './ui/rangers/RangersPage.tsx'
 import { ScenarioPage } from './ui/ScenarioPage.tsx'
 import { emptyCampaign, emptyEnemyPortraits, emptyQuickNotes, emptyScenario } from './storage/table.ts'
+import { PartyBar, PartyPage, WaitingForParty } from './ui/PartyPage.tsx'
 import { RulesPage } from './ui/RulesPage.tsx'
 import { useLibrary } from './ui/useLibrary.ts'
+import { useParty } from './ui/useParty.ts'
 import { usePdfImport } from './ui/usePdfImport.ts'
 import { useRangers } from './ui/useRangers.ts'
 import { useStoredState } from './ui/useStoredState.ts'
 
-type Tab = 'rangers' | 'scenario' | 'campaign' | 'rules' | 'library'
+type Tab = 'rangers' | 'scenario' | 'campaign' | 'rules' | 'party' | 'library'
 const TABS: [Tab, string][] = [
   ['rangers', 'Rangers'],
   ['scenario', 'Scenario'],
   ['campaign', 'Campaign'],
   ['rules', 'Rules'],
+  ['party', 'Party'],
   ['library', 'Content'],
 ]
 
@@ -26,24 +29,48 @@ export default function App() {
   const state = useLibrary()
   const pdf = usePdfImport(state)
   const saved = useRangers()
-  const [campaign, setCampaign] = useStoredState('campaign', emptyCampaign)
-  const [savedScenario, setScenario] = useStoredState('currentScenario', emptyScenario)
-  const [notes, setNotes] = useStoredState('quickNotes', emptyQuickNotes)
-  const [enemyPortraits, setEnemyPortraits] = useStoredState('enemyPortraits', emptyEnemyPortraits)
+  const [localCampaign, setLocalCampaign] = useStoredState('campaign', emptyCampaign)
+  const [localScenario, setLocalScenario] = useStoredState('currentScenario', emptyScenario)
+  const [notes, setNotes, notesLoading] = useStoredState('quickNotes', emptyQuickNotes)
+  const [ownPortraits, setEnemyPortraits, portraitsLoading] = useStoredState('enemyPortraits', emptyEnemyPortraits)
+  const { manager, party, loaded, invite, setInvite } = useParty(state, { notes, portraits: ownPortraits, loading: notesLoading || portraitsLoading })
+
   // Rangers made before a book was imported can point at sheet entries that the book replaced.
-  const aliases = state.library.aliases
-  const rangers = useMemo(() => ({ ...saved, rangers: followAliases(saved.rangers, aliases) }), [saved, aliases])
+  const ownAliases = state.library.aliases
+  const local = useMemo(
+    () => ({ rangers: followAliases(saved.rangers, ownAliases), campaign: localCampaign, scenario: followAliases(localScenario, ownAliases) }),
+    [saved.rangers, localCampaign, localScenario, ownAliases],
+  )
+
+  // In a linked party, the party's data and content take the place of the device's own.
+  const library = party ? party.library : state
+  const source = party ? party.rangers : saved
+  const aliases = library?.library.aliases ?? ownAliases
+  const rangers = useMemo(() => ({ ...source, rangers: followAliases(source.rangers, aliases) }), [source, aliases])
+  const savedScenario = party ? party.state.scenario : localScenario
   const scenario = useMemo(() => followAliases(savedScenario, aliases), [savedScenario, aliases])
+  const campaign = party ? party.state.campaign : localCampaign
+  const setCampaign: typeof setLocalCampaign = party ? (f) => party.session.setCampaign(f) : setLocalCampaign
+  const setScenario: typeof setLocalScenario = party ? (f) => party.session.setScenario(f) : setLocalScenario
+  const enemyPortraits = party ? party.portraits : ownPortraits
+
   const [chosen, setTab] = useState<Tab>()
-  // Open on the rangers when rules are already loaded, otherwise on the library.
-  const tab: Tab = chosen ?? (state.startedWithRules ? 'rangers' : 'library')
+  // An invite opened while the app is running shows as well.
+  useEffect(() => {
+    const show = () => setTab(undefined)
+    window.addEventListener('hashchange', show)
+    return () => window.removeEventListener('hashchange', show)
+  }, [])
+  // Open on an invite, on the rangers when rules are already loaded, otherwise on the library.
+  const tab: Tab = chosen ?? (invite ? 'party' : party || state.startedWithRules ? 'rangers' : 'library')
+  const tabs = manager.available ? TABS : TABS.filter(([t]) => t !== 'party')
 
   return (
     <div className="app">
       <header>
         <h1>Rangers of Shadow Deep Companion</h1>
         <nav className="main-nav">
-          {TABS.map(([t, label]) => (
+          {tabs.map(([t, label]) => (
             <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
               {label}
             </button>
@@ -53,18 +80,39 @@ export default function App() {
       <main>
         {pdf.step.step === 'pick' && <UpdateBanner />}
         {tab !== 'library' && <ImportBanner pdf={pdf} onOpen={() => setTab('library')} />}
+        {party && tab !== 'party' && <PartyBar party={party} onOpen={() => setTab('party')} />}
         {state.error && <p role="alert">Storage error: {state.error}</p>}
-        {state.loading ? (
+        {state.loading || !loaded ? (
           <p>Loading…</p>
         ) : tab === 'library' ? (
-          <LibraryPage state={state} pdf={pdf} enemyPortraits={enemyPortraits} setEnemyPortraits={setEnemyPortraits} />
+          <LibraryPage state={state} pdf={pdf} enemyPortraits={ownPortraits} setEnemyPortraits={setEnemyPortraits} party={party && (party.state.sharesContent ? 'own' : 'other')} />
+        ) : tab === 'party' ? (
+          <PartyPage
+            manager={manager}
+            party={party}
+            invite={invite}
+            setInvite={(v) => {
+              setTab('party')
+              setInvite(v)
+            }}
+            local={local}
+            canShare={!!state.library.rules}
+            onLeft={async (table) => {
+              await saved.reload()
+              if (!table) return
+              setLocalCampaign(() => table.campaign)
+              setLocalScenario(() => table.scenario)
+            }}
+          />
+        ) : !library ? (
+          <WaitingForParty party={party!} />
         ) : tab === 'campaign' ? (
-          <CampaignPage state={state} campaign={campaign} setCampaign={setCampaign} />
+          <CampaignPage state={library} campaign={campaign} setCampaign={setCampaign} linked={!!party} />
         ) : tab === 'rules' ? (
-          <RulesPage state={state} notes={notes} setNotes={setNotes} />
+          <RulesPage state={library} notes={notes} setNotes={setNotes} />
         ) : tab === 'scenario' ? (
           <ScenarioPage
-            state={state}
+            state={library}
             scenario={scenario}
             setScenario={setScenario}
             setCampaign={setCampaign}
@@ -72,7 +120,7 @@ export default function App() {
             enemyPortraits={enemyPortraits}
           />
         ) : (
-          <RangersPage library={state} rangers={rangers} />
+          <RangersPage library={library} rangers={rangers} linked={!!party} />
         )}
       </main>
       <footer>
