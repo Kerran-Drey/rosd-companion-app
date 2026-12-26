@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react'
-import { STARTING_SKILL_BONUS, companionBudget, computeCompanion, needsChoice } from '../../engine/companion.ts'
+import { companionBudget, computeCompanion, needsChoice } from '../../engine/companion.ts'
 import { POISON_NOTE } from '../../engine/ranger.ts'
 import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, STAT_LABELS, type SkillKey } from '../../engine/types.ts'
 import { newCompanion, type CompanionRecord } from '../../storage/rangers.ts'
@@ -21,6 +21,7 @@ import {
   generalTraitRules,
   printItemTags,
   rewardLabel,
+  STARTING_SKILL_LABEL,
   startingCompanionSkills,
   toEntry,
   type EditorProps,
@@ -63,6 +64,8 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
         const theme = themeStyle(c.theme ?? record.theme)
         const startingSkills = startingCompanionSkills(cs, c.startingSkill)
         const skillGains = companionSkillGains(cs)
+        const hasStartingSkill = cs.startingSkillOptions.length > 0
+        const startingSkill = cs.startingSkillOptions.find((k) => k === c.startingSkill)
         const setChoice = (points: number, v: string) =>
           setCompanion(n, (x) => {
             const choices = { ...x.progressionChoices }
@@ -228,22 +231,6 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
                         <strong>Now:</strong> {skillGains.join(', ')}
                       </p>
                     )}
-                    {cs.startingSkillOptions.length > 0 && (
-                      <label className="starting-skill">
-                        +{STARTING_SKILL_BONUS} to one skill at level 0
-                        <select
-                          value={c.startingSkill ?? ''}
-                          onChange={(e) => setCompanion(n, (x) => ({ ...x, startingSkill: (e.target.value || undefined) as SkillKey | undefined }))}
-                        >
-                          <option value="">Choose…</option>
-                          {cs.startingSkillOptions.map((k) => (
-                            <option key={k} value={k}>
-                              {SKILL_LABELS[k]}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
                   </div>
                 </section>
               </div>
@@ -268,7 +255,7 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
               <section className="cs-sec progression">
                 <h4 className="cs-band">
                   Progression · {c.progressionPoints} points
-                  {cs.progression.steps.some((x) => x.pending) && <span> · choose a reward</span>}
+                  {((hasStartingSkill && !startingSkill) || cs.progression.steps.some((x) => x.pending)) && <span> · choose a reward</span>}
                 </h4>
                 <div className="cs-pad">
                   <Stepper
@@ -282,10 +269,31 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
                       }))
                     }
                   />
-                  {hasTable ? (
+                  {(hasTable || hasStartingSkill) && (
                     <details className="progression-table">
                       <summary>Progression table</summary>
                       <ul className="progression-steps">
+                        {hasStartingSkill && (
+                          <li className={startingSkill ? 'reached' : 'pending'}>
+                            <span className="progression-points">0</span>
+                            <span className="progression-reward">
+                              {STARTING_SKILL_LABEL}
+                              <select
+                                aria-label={STARTING_SKILL_LABEL}
+                                value={startingSkill ?? ''}
+                                onChange={(e) => setCompanion(n, (x) => ({ ...x, startingSkill: (e.target.value || undefined) as SkillKey | undefined }))}
+                              >
+                                <option value="">Choose…</option>
+                                {cs.startingSkillOptions.map((k) => (
+                                  <option key={k} value={k}>
+                                    {SKILL_LABELS[k]}
+                                  </option>
+                                ))}
+                              </select>
+                            </span>
+                            <span aria-hidden="true">{startingSkill ? '✓' : '!'}</span>
+                          </li>
+                        )}
                         {cs.progression.steps.map(({ row, reached, choice, pending }) => (
                           <li key={row.points} className={reached ? (pending ? 'pending' : 'reached') : 'muted'}>
                             <span className="progression-points">{row.points}</span>
@@ -324,7 +332,8 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
                         ))}
                       </ul>
                     </details>
-                  ) : (
+                  )}
+                  {!hasTable && (
                     <p className="muted">
                       No progression table found, so rewards are not applied yet. Import your sheet's GM tab in the Content tab and its
                       progression table is read automatically, or record stat changes below.

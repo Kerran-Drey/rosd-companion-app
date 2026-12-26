@@ -244,16 +244,15 @@ function PouchPicker({ pouch, lib, onPick }: { pouch: SlotResult['pouch']; lib: 
 }
 
 function Uses({ name, max, spent, onChange }: { name: string; max: number; spent: number; onChange: (spent: number) => void }) {
-  const left = max - spent
   return (
-    <span className="uses" aria-label={`${left} of ${max} uses left`}>
+    <span className="uses" aria-label={`${max - spent} of ${max} uses left`}>
       {Array.from({ length: max }, (_, u) => (
         <button
           key={u}
           type="button"
-          className={u < left ? 'pip' : 'pip spent'}
-          aria-label={u < left ? `Spend use ${u + 1} of ${name}` : `Restore use ${u + 1} of ${name}`}
-          onClick={() => onChange(u < left ? max - u : max - u - 1)}
+          className={u < spent ? 'pip spent' : 'pip'}
+          aria-label={u < spent ? `Restore use ${u + 1} of ${name}` : `Spend use ${u + 1} of ${name}`}
+          onClick={() => onChange(u < spent ? u : u + 1)}
         />
       ))}
     </span>
