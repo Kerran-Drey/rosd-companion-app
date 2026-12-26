@@ -6,7 +6,7 @@ import { newCompanion, type CompanionRecord } from '../../storage/rangers.ts'
 import { ConfirmButton, Picker, Stepper, Toggle, Warnings } from '../components.tsx'
 import { fmt } from '../util.ts'
 import { Portrait, PortraitButtons } from '../Portrait.tsx'
-import { SheetTop } from '../SheetTop.tsx'
+import { IdField, SheetTop } from '../SheetTop.tsx'
 import { ThemePicker } from './ThemePicker.tsx'
 import { CompanionAbilities, CompanionGearList, CompanionTraits } from './CompanionParts.tsx'
 import { companionCards } from '../../print/cards.ts'
@@ -84,23 +84,19 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
                 )}
               </summary>
               <SheetTop portrait={c.portrait} name={c.name || cs.companion?.name || ''}>
-                <div className="cs-head">
-                  <dl className="cs-id cs-id-companion">
-                    <dt>
-                      <label htmlFor={`companion-name-${n}`}>Name</label>
-                    </dt>
-                    <dd className="cs-name">
-                      <input
-                        id={`companion-name-${n}`}
-                        value={c.name}
-                        placeholder={cs.companion?.name}
-                        onChange={(e) => setCompanion(n, (x) => ({ ...x, name: e.target.value }))}
-                      />
-                    </dd>
-                    <dt>Type</dt>
-                    <dd>{cs.companion?.name ?? 'Unknown'}</dd>
-                  </dl>
-                </div>
+                <dl className="cs-id">
+                  <IdField label={<label htmlFor={`companion-name-${n}`}>Name</label>} cols={3} name>
+                    <input
+                      id={`companion-name-${n}`}
+                      value={c.name}
+                      placeholder={cs.companion?.name}
+                      onChange={(e) => setCompanion(n, (x) => ({ ...x, name: e.target.value }))}
+                    />
+                  </IdField>
+                  <IdField label="Type" cols={3}>
+                    {cs.companion?.name ?? 'Unknown'}
+                  </IdField>
+                </dl>
                 <table className="cs-stats">
                   <thead>
                     <tr>
@@ -174,7 +170,7 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
                 />
                 <section className="cs-sec">
                   <h4 className="cs-band">Status</h4>
-                  <div className="cs-pad">
+                  <div className="cs-status">
                     <Toggle label="Poisoned" checked={c.poisoned} onChange={(v) => setCompanion(n, (x) => ({ ...x, poisoned: v }))} />
                     <Toggle label="Diseased" checked={c.diseased} onChange={(v) => setCompanion(n, (x) => ({ ...x, diseased: v }))} />
                     <Toggle

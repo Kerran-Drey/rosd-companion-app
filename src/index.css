@@ -281,126 +281,135 @@ form h4 { margin: 12px 0 0; }
 
 .companion-section .entry-head .uses { margin-left: auto; }
 
-/* ---- Character sheet, after the original spreadsheet: dark header bands, serif type, ruled cells ---- */
+/*
+ * ---- Character sheet, after the original spreadsheet: dark header bands, serif type, ruled cells ----
+ * Lines are only ever drawn between cells, never at the edge, where the sheet has its own rim. Every
+ * list row has the height --row, so that rows line up across columns.
+ */
 .char-sheet {
   --band: var(--theme-accent-light, #274e13);
-  --band-soft: color-mix(in srgb, var(--band) 28%, var(--card));
-  font-family: 'Merriweather', Georgia, 'Times New Roman', serif;
-  font-size: 0.9rem;
-  background: var(--card);
-  border: 2px solid var(--band);
-  margin: 12px 0;
+  --band-soft: color-mix(in srgb, var(--band) 20%, var(--card));
+  --band-line: color-mix(in srgb, #fff 24%, var(--band));
+  --row: 40px;
+  --pad: 10px;
+  font-family: 'Merriweather', Georgia, 'Times New Roman', serif; font-size: 0.875rem; line-height: 1.4;
+  background: var(--card); border: 2px solid var(--band); border-radius: 6px; margin: 12px 0; overflow: hidden;
 }
+@media (min-width: 640px) and (pointer: fine) { .char-sheet { --row: 32px; } }
 .char-sheet button, .char-sheet input, .char-sheet select, .char-sheet textarea { font-family: inherit; }
-.cs-band {
-  background: var(--band); color: #fff; margin: 0; padding: 4px 8px; text-align: center;
-  font-family: 'Playfair Display', Georgia, serif; font-weight: 700; font-size: 0.95rem; letter-spacing: 0.01em;
+.cs-band, .cs-id dt, .cs-stats th {
+  background: var(--band); color: #fff; margin: 0; text-align: center;
+  font-family: 'Playfair Display', Georgia, serif; font-weight: 700; letter-spacing: 0.01em;
 }
-.cs-head { display: flex; gap: 12px; align-items: center; padding: 8px; background: var(--band); color: #fff; }
-.cs-id { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; margin: 0; align-items: center; }
-.cs-id dt { font-family: 'Playfair Display', Georgia, serif; font-weight: 700; font-size: 0.85rem; }
-.cs-id dd { margin: 0; background: var(--card); color: var(--ink); padding: 2px 8px; min-width: 0; overflow-wrap: anywhere; }
-.cs-id .cs-name { font-family: 'Playfair Display', Georgia, serif; font-weight: 700; font-size: 1.15rem; }
+.cs-band { padding: 5px var(--pad); font-size: 0.95rem; line-height: 1.4; }
 .cs-num { font-weight: 700; font-variant-numeric: tabular-nums; }
-.cs-xp .bar { display: block; height: 6px; margin: 2px 0; }
+
+/* Fields and stats: a label in the band, the value below it, on the same six columns. */
+.cs-id { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; }
+.cs-field { display: flex; flex-direction: column; min-width: 0; }
+.cs-cols-1 { grid-column: span 2; }
+.cs-cols-2 { grid-column: span 4; }
+.cs-cols-3 { grid-column: span 6; }
+.cs-id dt, .cs-stats th { padding: 4px 2px 3px; font-size: 0.8rem; line-height: 1.3; }
+.cs-id dd { flex: 1; display: grid; place-content: center; place-items: center; min-height: 42px; margin: 0; padding: 4px 8px; text-align: center; overflow-wrap: anywhere; font-size: 1rem; }
+.cs-id .cs-num { font-size: 1.2rem; }
+.cs-id .cs-name { font-family: 'Playfair Display', Georgia, serif; font-weight: 700; font-size: 1.3rem; line-height: 1.25; }
+.cs-id .cs-name:has(input) { display: block; padding: 0; }
+.cs-id .cs-name input { width: 100%; height: 100%; min-height: 42px; border: 0; border-radius: 0; padding: 4px 8px; background: transparent; font: inherit; text-align: center; }
+.cs-id label { display: inline; }
+.cs-cols-1 + .cs-cols-2 dt { border-left: 1px solid var(--band-line); }
+.cs-cols-1 + .cs-cols-2 dd { border-left: 1px solid var(--line); }
 @media (min-width: 640px) {
-  .cs-id { grid-template-columns: auto minmax(0, 2fr) auto minmax(0, 0.6fr) auto minmax(0, 1.4fr); }
-  .cs-id dt:nth-of-type(4) { grid-column: 1; }
-  .cs-id .cs-xp { grid-column: 2 / -1; }
+  .cs-cols-1 { grid-column: span 1; }
+  .cs-cols-2 { grid-column: span 2; }
+  .cs-cols-3 { grid-column: span 3; }
+  .cs-field + .cs-field dt { border-left: 1px solid var(--band-line); }
+  .cs-field + .cs-field dd { border-left: 1px solid var(--line); }
 }
-.cs-stats { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.cs-stats th { background: var(--band); color: #fff; font-family: 'Playfair Display', Georgia, serif; font-size: 0.8rem; padding: 2px; border: 1px solid var(--band); }
-.cs-stats td { text-align: center; border: 1px solid var(--line); padding: 4px 2px; }
-.cs-stats .stat-value { font-size: 1.2rem; display: block; }
+.cs-stats { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+.cs-stats td { height: 42px; padding: 4px 2px; text-align: center; vertical-align: middle; }
+.cs-stats th + th { border-left: 1px solid var(--band-line); }
+.cs-stats td + td { border-left: 1px solid var(--line); }
+.cs-stats .stat-value { font-size: 1.2rem; line-height: 1.3; display: block; }
 .cs-stats td.changed .stat-value { color: var(--danger); }
-.cs-stats .stat-base { display: block; font-size: 0.7rem; }
-.cs-health { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 8px; background: var(--band-soft); border-bottom: 1px solid var(--line); }
-.cs-health .stepper { border: 0; flex: 1; min-width: 14rem; }
-.cs-grid { display: grid; grid-template-columns: 1fr; }
-@media (min-width: 640px) { .cs-grid { grid-template-columns: 1fr 1fr; } }
-@media (min-width: 900px) { .cs-grid:not(.cs-grid-2) { grid-template-columns: 1.1fr 1.1fr 1fr 0.9fr; } }
-.cs-sec { border: 1px solid var(--line); margin: -1px 0 0 -1px; min-width: 0; display: flex; flex-direction: column; }
-.cs-pad { padding: 6px 8px; margin: 0; }
-.cs-sub { margin: 10px 0 2px; font-size: 0.85rem; text-align: center; background: var(--band-soft); padding: 2px; }
+.cs-stats .stat-base { display: block; font-size: 0.7rem; line-height: 1.2; }
+.cs-xp, .cs-health { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 40px; padding: 4px var(--pad); border-top: 1px solid var(--line); }
+.cs-xp .bar { flex: 1; min-width: 6rem; height: 6px; }
+.cs-health { min-height: 52px; background: var(--band-soft); }
+.cs-health .stepper { border: 0; flex: 1; min-width: 14rem; padding: 0; }
+
+@media (max-width: 479px) { .char-sheet .stat-value { font-size: 1.05rem; } }
+
+/* The portrait fills the left side of the sheet's top; on a phone, the space next to the name. */
+.with-portrait { display: grid; grid-template-columns: 40% minmax(0, 1fr); }
+.with-portrait > * { grid-column: 1 / -1; min-width: 0; }
+.with-portrait > .cs-id { grid-column: 2; }
+.with-portrait > .cs-portrait { position: relative; grid-area: 1 / 1; min-height: 160px; background: var(--band); }
+.cs-portrait img { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); object-fit: cover; object-position: center 25%; border-radius: 2px; }
+@media (min-width: 640px) {
+  .with-portrait { grid-template-columns: 30% minmax(0, 1fr); grid-template-rows: 1fr; min-height: 230px; }
+  .with-portrait > *, .with-portrait > .cs-id { grid-column: 2 / -1; }
+  .with-portrait > .cs-portrait { grid-area: 1 / 1 / span 4 / auto; }
+}
+
+/* Sections. The gap is the line between them. */
+.cs-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--line); }
+@media (min-width: 640px) {
+  .cs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cs-sec.cs-wide { grid-column: span 2; }
+}
+@media (min-width: 900px) {
+  /* The same columns, so that the portrait ends where the first section does. */
+  .cs-grid:not(.cs-grid-2), .with-portrait { grid-template-columns: 1.1fr 1.1fr 1fr 0.9fr; column-gap: 1px; }
+}
+.cs-sec { min-width: 0; display: flex; flex-direction: column; background: var(--card); }
+.cs-pad { padding: 8px var(--pad); margin: 0; }
+.cs-pad p, .char-sheet .stack > p { margin: 0; }
+.cs-sub { display: grid; place-content: center; min-height: var(--row); margin: 0; padding: 0 var(--pad); border-bottom: 1px solid var(--line); font-size: 0.85rem; background: var(--band-soft); }
+.cs-foot { margin: 8px var(--pad); }
+
+/* Rows: abilities, traits, status and skills. */
 .cs-rows { gap: 0; margin: 0; }
-.cs-rows > li { border-bottom: 1px solid var(--line); padding: 0 8px; }
-.cs-rows > li:last-child { border-bottom: 0; }
-.cs-rows .entry-name { font-weight: 400; }
+.cs-rows > li { min-height: var(--row); padding: 0 var(--pad); border-bottom: 1px solid var(--line); }
+.cs-rows > li.muted { display: flex; align-items: center; }
+.cs-rows .entry-head { min-height: calc(var(--row) - 1px); gap: 2px 8px; }
+.cs-rows .entry-name { font-weight: 400; min-height: 0; padding: 3px 0; line-height: 1.35; }
 .cs-rows .entry-desc { font-size: 0.85rem; }
-.cs-foot { margin: 6px 8px; }
+.cs-rows .danger, .cs-status .stepper-controls button { width: calc(var(--row) - 4px); height: calc(var(--row) - 4px); min-height: 0; padding: 0; line-height: 1; }
+.cs-status > .toggle, .cs-status > .stepper { min-height: var(--row); gap: 8px; padding: 0 var(--pad); border-bottom: 1px solid var(--line); }
+.cs-status > details { margin: 8px var(--pad); padding: 6px var(--pad); }
+.cs-status > label:not(.toggle) { padding: 8px var(--pad); }
 .cs-skills { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; }
-@media (min-width: 900px) { .cs-skills { grid-template-columns: 1fr; } }
-.cs-skills li { display: flex; justify-content: space-between; gap: 6px; padding: 3px 8px; border-bottom: 1px solid var(--line); }
+.cs-skills li { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: var(--row); padding: 0 var(--pad); border-bottom: 1px solid var(--line); }
 .cs-skills li span { font-style: italic; }
 .cs-skills li strong { font-weight: 400; font-variant-numeric: tabular-nums; }
 .cs-skills li:not(.pos):not(.neg) { color: var(--muted); }
 .cs-skills li.pos strong { font-weight: 700; }
 .cs-skills li.neg strong { color: var(--danger); }
-.char-sheet textarea { font-family: inherit; }
-.cs-band {
-  background: var(--band); color: #fff; margin: 0; padding: 4px 8px; text-align: center;
-  font-family: 'Playfair Display', Georgia, serif; font-weight: 700; font-size: 0.95rem; letter-spacing: 0.01em;
+@media (max-width: 899px) { .cs-skills li:nth-child(odd) { border-right: 1px solid var(--line); } }
+@media (min-width: 900px) {
+  .cs-skills { grid-template-columns: 1fr; }
+  .cs-skills li:last-child { border-bottom: 0; }
 }
-.cs-head { display: flex; gap: 12px; align-items: center; padding: 8px; background: var(--band); color: #fff; }
-.cs-id { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; margin: 0; align-items: center; }
-.cs-id dt { font-family: 'Playfair Display', Georgia, serif; font-weight: 700; font-size: 0.85rem; }
-.cs-id dd { margin: 0; background: var(--card); color: var(--ink); padding: 2px 8px; min-width: 0; overflow-wrap: anywhere; }
-.cs-id .cs-name { font-family: 'Playfair Display', Georgia, serif; font-weight: 700; font-size: 1.15rem; }
-.cs-num { font-weight: 700; font-variant-numeric: tabular-nums; }
-.cs-xp .bar { display: block; height: 6px; margin: 2px 0; }
-@media (min-width: 640px) {
-  .cs-id { grid-template-columns: auto minmax(0, 2fr) auto minmax(0, 0.6fr) auto minmax(0, 1.4fr); }
-  .cs-id dt:nth-of-type(4) { grid-column: 1; }
-  .cs-id .cs-xp { grid-column: 2 / -1; }
-}
-.cs-stats { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.cs-stats th { background: var(--band); color: #fff; font-family: 'Playfair Display', Georgia, serif; font-size: 0.8rem; padding: 2px; border: 1px solid var(--band); }
-.cs-stats td { text-align: center; border: 1px solid var(--line); padding: 4px 2px; }
-.cs-stats .stat-value { font-size: 1.2rem; display: block; }
-.cs-stats td.changed .stat-value { color: var(--danger); }
-.cs-stats .stat-base { display: block; font-size: 0.7rem; }
-.cs-health { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 8px; background: var(--band-soft); border-bottom: 1px solid var(--line); }
-.cs-health .stepper { border: 0; flex: 1; min-width: 14rem; }
-.cs-grid { display: grid; grid-template-columns: 1fr; }
-@media (min-width: 640px) { .cs-grid { grid-template-columns: 1fr 1fr; } }
-@media (min-width: 900px) { .cs-grid:not(.cs-grid-2) { grid-template-columns: 1.1fr 1.1fr 1fr 0.9fr; } }
-.cs-sec { border: 1px solid var(--line); margin: -1px 0 0 -1px; min-width: 0; display: flex; flex-direction: column; }
-.cs-pad { padding: 6px 8px; margin: 0; }
-.cs-sub { margin: 10px 0 2px; font-size: 0.85rem; text-align: center; background: var(--band-soft); padding: 2px; }
-.cs-rows { gap: 0; margin: 0; }
-.cs-rows > li { border-bottom: 1px solid var(--line); padding: 0 8px; }
-.cs-rows > li:last-child { border-bottom: 0; }
-.cs-rows .entry-name { font-weight: 400; }
-.cs-rows .entry-desc { font-size: 0.85rem; }
-.cs-foot { margin: 6px 8px; }
-.cs-skills { width: 100%; border-collapse: collapse; }
-.cs-skills th { text-align: left; font-weight: 400; font-style: italic; padding: 3px 8px; }
-.cs-skills td { text-align: center; width: 3.5em; font-variant-numeric: tabular-nums; }
-.cs-skills tr { border-bottom: 1px solid var(--line); }
-.cs-skills tr:last-child { border-bottom: 0; }
-.cs-skills tr:not(.pos):not(.neg) { color: var(--muted); }
-.cs-skills tr.pos td { font-weight: 700; }
-.cs-skills tr.neg td { color: var(--danger); }
-.char-sheet textarea { border: 0; border-radius: 0; flex: 1; min-height: 6rem; background: transparent; }
-.char-sheet .slots { gap: 0; }
-.slots > li.slot-empty { justify-content: flex-start; }
-.char-sheet details { border-radius: 0; }
+.char-sheet .slots { gap: 0; margin: 0 calc(-1 * var(--pad)); border-top: 1px solid var(--line); }
+.char-sheet .slots > li { padding: 4px var(--pad); }
+.slots > li.slot-empty { justify-content: flex-start; min-height: var(--row, 40px); }
 .char-sheet .slots details { background: none; }
-.char-sheet .note { margin: 0; border-radius: 0; border-width: 0 0 1px; }
-.char-sheet > .warnings, .char-sheet > details:last-child { margin: 0; border-width: 1px 0 0; }
-.companion.char-sheet { padding: 0; }
-.companion.char-sheet > summary.companion-summary { background: var(--band); color: #fff; padding: 8px; font-family: 'Playfair Display', Georgia, serif; }
-.companion.char-sheet[open] > summary.companion-summary { padding: 4px 8px; }
+@media (min-width: 640px) and (pointer: fine) { .char-sheet .slots .actions button { width: 32px; min-height: 32px; } }
+.char-sheet textarea { border: 0; border-radius: 0; flex: 1; min-height: 6rem; padding: 8px var(--pad); background: transparent; }
+.char-sheet details { border-radius: 4px; }
+.char-sheet .note { margin: 0; padding: 8px var(--pad); border-radius: 0; border-width: 1px 0; }
+.char-sheet > .warnings { margin: 0; border-radius: 0; border-width: 1px 0 0; padding: 8px var(--pad); }
+
+.companion.char-sheet { padding: 0; border-radius: 6px; }
+.companion.char-sheet > summary.companion-summary { background: var(--band); color: #fff; padding: 8px var(--pad); font-family: 'Playfair Display', Georgia, serif; }
+.companion.char-sheet[open] > summary.companion-summary { padding: 5px var(--pad); border-bottom: 1px solid var(--band-line); }
 .cs-summary-sub { font-family: 'Merriweather', Georgia, serif; font-weight: 400; font-size: 0.85rem; opacity: 0.85; }
-.cs-head .cs-name input { border: 0; padding: 0; background: transparent; font: inherit; }
-.cs-head label { display: inline; color: inherit; }
-.companion .cs-grid .cs-sec { min-height: 0; }
 .progression .cs-band span { font-weight: 400; }
-@media (min-width: 640px) { .cs-sec.cs-wide { grid-column: span 2; } }
 .portrait-field { display: flex; gap: 12px; align-items: center; }
+.portrait-field .portrait-edit { flex-direction: column; gap: 2px; flex: none; }
 .enemy-portraits { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .enemy-portraits li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
-.portrait-field .portrait-edit { flex-direction: column; gap: 2px; flex: none; }
 
 /* Checkboxes in the sheet's own colour, also when empty. */
 .char-sheet input[type='checkbox'] {
@@ -425,7 +434,7 @@ form h4 { margin: 12px 0 0; }
 
 /* --- Cards: the same on screen and on paper (see ui/print/print.css) ------ */
 .game-card {
-  --tone: var(--theme-accent-light, #2f5d46); --tone-ink: #fff; --band: var(--tone);
+  --tone: var(--theme-accent-light, #2f5d46); --tone-ink: #fff; --band: var(--tone); --band-line: transparent;
   display: flex; flex-direction: column; padding: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
   font-family: 'Merriweather', Georgia, 'Times New Roman', serif; font-size: 0.85rem;
 }
@@ -439,9 +448,9 @@ form h4 { margin: 12px 0 0; }
   flex: none; margin: 0; padding: 6px 10px; border-radius: 4px 4px 0 0; background: var(--tone); color: var(--tone-ink);
   font: 700 1.1rem/1.2 'Playfair Display', Georgia, serif; overflow-wrap: anywhere;
 }
-.game-card .cs-stats { flex: none; }
+.game-card .cs-stats { flex: none; border: 1px solid var(--line); border-top: 0; }
 .game-card .cs-stats th { font-size: 0.68rem; padding: 1px 0; }
-.game-card .cs-stats td { font-size: 1.1rem; font-weight: 700; padding: 2px 0; }
+.game-card .cs-stats td { height: auto; font-size: 1.1rem; font-weight: 700; padding: 2px 0; }
 .game-card p { margin: 0; }
 .gc-kind { flex: none; padding: 6px 0; font-size: 0.92em; font-style: italic; color: var(--muted); }
 .gc-body { flex: 1; min-height: 0; line-height: 1.45; }
@@ -456,16 +465,11 @@ form h4 { margin: 12px 0 0; }
 /* The summary already says it. */
 .sheet-actions legend { display: none; }
 
-/* The portrait fills the left side of the sheet's top; on a phone, the space next to the name. */
-.with-portrait { display: grid; grid-template-columns: 40% minmax(0, 1fr); }
-.with-portrait > * { grid-column: 1 / -1; min-width: 0; }
-.with-portrait > .cs-head { grid-column: 2; }
-.cs-portrait { position: relative; grid-area: 1 / 1; min-height: 150px; background: var(--band); }
-.with-portrait > .cs-portrait { grid-column: 1; }
-.cs-portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
-@media (min-width: 640px) {
-  .cs-id.cs-id-companion { grid-template-columns: auto minmax(0, 1.6fr) auto minmax(0, 1fr); }
-  .with-portrait { grid-template-columns: clamp(180px, 25%, 230px) minmax(0, 1fr); grid-template-rows: 1fr auto auto; min-height: 230px; }
-  .with-portrait > * { grid-column: 2; }
-  .with-portrait > .cs-portrait { grid-area: 1 / 1 / span 3 / auto; }
-}
+/* --- Scenario page: one panel for each part ------------------------------- */
+.panel { margin-top: 16px; border: 2px solid var(--panel-band); border-radius: 8px; overflow: hidden; --panel-band: #2f5d46; background: color-mix(in srgb, var(--card) 55%, var(--paper)); }
+.panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 52px; padding: 5px 14px; background: var(--panel-band); color: #fff; }
+.panel-head h3 { margin: 0; font: 700 1.3rem/1.3 'Playfair Display', Georgia, serif; }
+.panel-body { display: grid; gap: 12px; padding: 14px; }
+.panel-body > p { margin: 0; }
+.panel .summary { margin: 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.panel-notes textarea { display: block; min-height: 7rem; border: 0; border-radius: 0; padding: 12px 14px; }

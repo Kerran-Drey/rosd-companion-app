@@ -3,7 +3,7 @@ import { POISON_NOTE, formatWithDamage, type RangerSheet } from '../../engine/ra
 import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, STAT_LABELS, type StatKey } from '../../engine/types.ts'
 import { Entry, Picker, Stepper, Toggle, Warnings } from '../components.tsx'
 import { fmt } from '../util.ts'
-import { SheetTop } from '../SheetTop.tsx'
+import { IdField, SheetTop } from '../SheetTop.tsx'
 import { GearEditor } from './Gear.tsx'
 import { rangerCards } from '../../print/cards.ts'
 import { CardPages } from '../print/CardPages.tsx'
@@ -41,23 +41,26 @@ export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: Ed
   return (
     <div className="char-sheet">
       <SheetTop portrait={record.portrait} name={record.build.name}>
-        <div className="cs-head">
-          <dl className="cs-id">
-            <dt>Ranger</dt>
-            <dd className="cs-name">{record.build.name || 'Unnamed'}</dd>
-            <dt>Level</dt>
-            <dd className="cs-num">{sheet.level}</dd>
-            <dt>Class</dt>
-            <dd>{sheet.className || '–'}</dd>
-            <dt>XP</dt>
-            <dd className="cs-xp">
-              <span className="cs-num">{xp.xp}</span>
-              {xp.toNextLevel !== undefined && <span className="muted"> · {xp.toNextLevel} to next level</span>}
-              <span className="bar" aria-hidden>
-                <span style={{ width: `${pct}%` }} />
-              </span>
-            </dd>
-          </dl>
+        <dl className="cs-id">
+          <IdField label="Ranger" cols={3} name>
+            {record.build.name || 'Unnamed'}
+          </IdField>
+          <IdField label="Level" cols={1}>
+            <span className="cs-num">{sheet.level}</span>
+          </IdField>
+          <IdField label="Class" cols={2}>
+            {sheet.className || '–'}
+          </IdField>
+        </dl>
+        <div className="cs-xp">
+          <strong>XP</strong>
+          <span>
+            <span className="cs-num">{xp.xp}</span>
+            {xp.toNextLevel !== undefined && <span className="muted"> · {xp.toNextLevel} to next level</span>}
+          </span>
+          <span className="bar" aria-hidden>
+            <span style={{ width: `${pct}%` }} />
+          </span>
         </div>
 
         <table className="cs-stats">
@@ -144,7 +147,7 @@ export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: Ed
 
         <section className="cs-sec">
           <h3 className="cs-band">Status</h3>
-          <div className="cs-pad">
+          <div className="cs-status">
             <Toggle label="Poisoned" checked={cond.poisoned} onChange={(v) => setCond({ poisoned: v })} />
             <Toggle label="Diseased" checked={cond.diseased} onChange={(v) => setCond({ diseased: v })} />
             <Toggle label="Badly wounded" checked={cond.badlyWounded} onChange={(v) => setCond({ badlyWounded: v })} />
@@ -220,7 +223,7 @@ function Injuries({ record, lib, setBuild }: Pick<EditorProps, 'record' | 'lib' 
   return (
     <>
       <h4 className="cs-sub">Injuries</h4>
-      <ul className="entries">
+      <ul className="entries cs-rows">
         {injuries.map((id, n) => {
           const inj = lib.tables.injuries.byId.get(id)
           return (

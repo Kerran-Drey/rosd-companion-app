@@ -13,3 +13,16 @@ export function SheetTop({ portrait, name, children }: { portrait: string | unde
     </div>
   )
 }
+
+/**
+ * A labelled field at the top of a sheet, built like a stat: label above, value below. `cols` counts stat
+ * columns, so that the fields line up with the stats under them; a row of fields adds up to six.
+ */
+export function IdField({ label, cols, name, children }: { label: ReactNode; cols: 1 | 2 | 3; name?: boolean; children: ReactNode }) {
+  return (
+    <div className={`cs-field cs-cols-${cols}`}>
+      <dt>{label}</dt>
+      <dd className={name ? 'cs-name' : undefined}>{children}</dd>
+    </div>
+  )
+}

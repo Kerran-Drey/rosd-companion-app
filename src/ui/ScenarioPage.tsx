@@ -70,116 +70,134 @@ export function ScenarioPage({
         <input placeholder="Title" value={scenario.title} onChange={(e) => setScenario((s) => ({ ...s, title: e.target.value }))} />
       </label>
 
-      <div className="row">
-        <h3>Enemies</h3>
-        {result.lines.some((l) => l.enemy) && (
-          <PrintButton
-            label="Print cards to PDF"
-            title={`${scenario.title.trim() || 'Scenario'} enemy cards`}
-            render={() => (
-              <CardPages
-                cards={result.lines.flatMap(({ enemy: e }) => (e ? [enemyCard(e, enemyPortraits[e.nameHash], scenario.title.trim())] : []))}
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Enemies</h3>
+          {result.lines.some((l) => l.enemy) && (
+            <PrintButton
+              label="Print cards to PDF"
+              title={`${scenario.title.trim() || 'Scenario'} enemy cards`}
+              render={() => (
+                <CardPages
+                  cards={result.lines.flatMap(({ enemy: e }) => (e ? [enemyCard(e, enemyPortraits[e.nameHash], scenario.title.trim())] : []))}
+                />
+              )}
+            />
+          )}
+        </div>
+        <div className="panel-body">
+          {scenario.enemies.length === 0 && <p className="muted">No enemies yet. Add the ones on the table to see their stats.</p>}
+          <div className="enemy-cards">
+            {result.lines.map((l, i) => {
+              const e = l.enemy
+              return (
+                <div key={`${scenario.enemies[i].enemyId}-${i}`} className="enemy">
+                  {e ? <GameCard card={enemyCard(e, enemyPortraits[e.nameHash])} /> : <strong>Unknown enemy</strong>}
+                  <Stepper label="Defeated" value={l.killed} onChange={(v) => setLine(i, v)} hint={l.xp ? `= ${fmt(l.xp)} XP` : undefined} />
+                  <button
+                    type="button"
+                    className="danger"
+                    onClick={() => setScenario((s) => ({ ...s, enemies: s.enemies.filter((_, k) => k !== i) }))}
+                  >
+                    Remove
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+          {picking ? (
+            <div className="card">
+              <div className="row">
+                <strong>Add enemies</strong>
+                <button type="button" onClick={() => setPicking(false)}>
+                  Done
+                </button>
+              </div>
+              <Picker
+                entries={entries}
+                selected={scenario.enemies.map((l) => l.enemyId)}
+                onToggle={(id) =>
+                  setScenario((s) =>
+                    s.enemies.some((l) => l.enemyId === id)
+                      ? { ...s, enemies: s.enemies.filter((l) => l.enemyId !== id) }
+                      : { ...s, enemies: [...s.enemies, { enemyId: id, killed: 0 }] },
+                  )
+                }
+                placeholder="Search enemies"
               />
-            )}
-          />
-        )}
-      </div>
-      {scenario.enemies.length === 0 && <p className="muted">No enemies yet. Add the ones on the table to see their stats.</p>}
-      <div className="enemy-cards">
-        {result.lines.map((l, i) => {
-          const e = l.enemy
-          return (
-            <div key={`${scenario.enemies[i].enemyId}-${i}`} className="enemy">
-              {e ? <GameCard card={enemyCard(e, enemyPortraits[e.nameHash])} /> : <strong>Unknown enemy</strong>}
-              <Stepper label="Defeated" value={l.killed} onChange={(v) => setLine(i, v)} hint={l.xp ? `= ${fmt(l.xp)} XP` : undefined} />
+            </div>
+          ) : (
+            <button type="button" onClick={() => setPicking(true)}>
+              Add enemies
+            </button>
+          )}
+        </div>
+      </section>
+
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Experience Points</h3>
+        </div>
+        <div className="panel-body">
+          <p className="muted">Objectives, treasure, a calling, or anything else that earns XP.</p>
+          {scenario.extraXp.map((x, i) => (
+            <div key={i} className="scenario-row">
+              <input aria-label="What for" placeholder="What for" value={x.label} onChange={(e) => setExtra(i, { label: e.target.value })} />
+              <input
+                aria-label="XP"
+                className="xp-input"
+                type="number"
+                inputMode="numeric"
+                placeholder="XP"
+                value={x.xp || ''}
+                onChange={(e) => setExtra(i, { xp: Number(e.target.value) || 0 })}
+              />
               <button
                 type="button"
                 className="danger"
-                onClick={() => setScenario((s) => ({ ...s, enemies: s.enemies.filter((_, k) => k !== i) }))}
+                aria-label="Remove"
+                onClick={() => setScenario((s) => ({ ...s, extraXp: s.extraXp.filter((_, k) => k !== i) }))}
               >
-                Remove
+                ×
               </button>
             </div>
-          )
-        })}
-      </div>
-      {picking ? (
-        <div className="card">
-          <div className="row">
-            <strong>Add enemies</strong>
-            <button type="button" onClick={() => setPicking(false)}>
-              Done
-            </button>
+          ))}
+          <button type="button" onClick={() => setScenario((s) => ({ ...s, extraXp: [...s.extraXp, { label: '', xp: 0 }] }))}>
+            Add experience points
+          </button>
+          <div className="summary">
+            <div>
+              <span className="big">{fmt(result.totalXp - otherXp)}</span> XP from enemies
+            </div>
+            <div>
+              <span className="big">{fmt(otherXp)}</span> XP from other sources
+            </div>
+            <div>
+              <span className="big">{fmt(result.totalXp)}</span> total
+            </div>
           </div>
-          <Picker
-            entries={entries}
-            selected={scenario.enemies.map((l) => l.enemyId)}
-            onToggle={(id) =>
-              setScenario((s) =>
-                s.enemies.some((l) => l.enemyId === id)
-                  ? { ...s, enemies: s.enemies.filter((l) => l.enemyId !== id) }
-                  : { ...s, enemies: [...s.enemies, { enemyId: id, killed: 0 }] },
-              )
-            }
-            placeholder="Search enemies"
-          />
-        </div>
-      ) : (
-        <button type="button" onClick={() => setPicking(true)}>
-          Add enemies
-        </button>
-      )}
 
-      <h3>Other XP</h3>
-      <p className="muted">Objectives, treasure, a calling, or anything else that earns XP.</p>
-      {scenario.extraXp.map((x, i) => (
-        <div key={i} className="scenario-row">
-          <input aria-label="What for" placeholder="What for" value={x.label} onChange={(e) => setExtra(i, { label: e.target.value })} />
-          <input
-            aria-label="XP"
-            className="xp-input"
-            type="number"
-            inputMode="numeric"
-            placeholder="XP"
-            value={x.xp || ''}
-            onChange={(e) => setExtra(i, { xp: Number(e.target.value) || 0 })}
-          />
-          <button
-            type="button"
-            className="danger"
-            aria-label="Remove"
-            onClick={() => setScenario((s) => ({ ...s, extraXp: s.extraXp.filter((_, k) => k !== i) }))}
-          >
-            ×
+          <Toggle label="Also add it to every ranger's XP" checked={toRangers} onChange={setToRangers} />
+          <button type="button" className="primary" disabled={!result.totalXp || scenario.addedToCampaign} onClick={sendToCampaign}>
+            {scenario.addedToCampaign ? 'Added to the campaign' : `Add ${fmt(result.totalXp)} XP to the campaign`}
           </button>
         </div>
-      ))}
-      <button type="button" onClick={() => setScenario((s) => ({ ...s, extraXp: [...s.extraXp, { label: '', xp: 0 }] }))}>
-        Add other XP
-      </button>
+      </section>
 
-      <label>
-        Notes
-        <textarea rows={3} value={scenario.notes} onChange={(e) => setScenario((s) => ({ ...s, notes: e.target.value }))} />
-      </label>
+      <section className="panel panel-notes">
+        <div className="panel-head">
+          <h3>Notes</h3>
+        </div>
+        <textarea
+          rows={5}
+          aria-label="Notes"
+          placeholder="Special rules, events, what to remember"
+          value={scenario.notes}
+          onChange={(e) => setScenario((s) => ({ ...s, notes: e.target.value }))}
+        />
+      </section>
 
-      <div className="summary">
-        <div>
-          <span className="big">{fmt(result.totalXp - otherXp)}</span> XP from enemies
-        </div>
-        <div>
-          <span className="big">{fmt(otherXp)}</span> other XP
-        </div>
-        <div>
-          <span className="big">{fmt(result.totalXp)}</span> total
-        </div>
-      </div>
-
-      <Toggle label="Also add it to every ranger's XP" checked={toRangers} onChange={setToRangers} />
       <div className="actions wrap">
-        <button type="button" className="primary" disabled={!result.totalXp || scenario.addedToCampaign} onClick={sendToCampaign}>
-          {scenario.addedToCampaign ? 'Added to the campaign' : `Add ${fmt(result.totalXp)} XP to the campaign`}
-        </button>
         <ConfirmButton
           onConfirm={() => {
             setScenario(() => emptyScenario())

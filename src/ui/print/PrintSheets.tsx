@@ -6,7 +6,7 @@ import { slotLabels } from '../../engine/slots.ts'
 import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, STAT_LABELS } from '../../engine/types.ts'
 import type { CompanionRecord, RangerRecord } from '../../storage/rangers.ts'
 import { abilityTags, companionSkillGains, printItemTags, listedCompanionSkills, rangerAbilityRows, rewardLabel } from '../rangers/shared.ts'
-import { SheetTop } from '../SheetTop.tsx'
+import { IdField, SheetTop } from '../SheetTop.tsx'
 import { fmt } from '../util.ts'
 import { Boxes } from './Boxes.tsx'
 
@@ -34,20 +34,23 @@ export function PrintRangerSheet({
   return (
     <div className="print-page print-sheet char-sheet">
       <SheetTop portrait={record.portrait} name={build.name}>
-        <div className="cs-head">
-          <dl className="cs-id">
-            <dt>Ranger</dt>
-            <dd className="cs-name">{build.name}</dd>
-            <dt>Level</dt>
-            <dd className="cs-num">{sheet.level}</dd>
-            <dt>Class</dt>
-            <dd>{sheet.className || '–'}</dd>
-            <dt>XP</dt>
-            <dd className="cs-xp">
-              <span className="cs-num">{xp.xp}</span>
-              {xp.toNextLevel !== undefined && ` · ${xp.toNextLevel} to next level`}
-            </dd>
-          </dl>
+        <dl className="cs-id">
+          <IdField label="Ranger" cols={3} name>
+            {build.name}
+          </IdField>
+          <IdField label="Level" cols={1}>
+            <span className="cs-num">{sheet.level}</span>
+          </IdField>
+          <IdField label="Class" cols={2}>
+            {sheet.className || '–'}
+          </IdField>
+        </dl>
+        <div className="cs-xp">
+          <strong>XP</strong>
+          <span>
+            <span className="cs-num">{xp.xp}</span>
+            {xp.toNextLevel !== undefined && ` · ${xp.toNextLevel} to next level`}
+          </span>
         </div>
         <StatTable
           cell={(k) => {
@@ -156,16 +159,17 @@ export function PrintCompanionSheet({
   return (
     <div className="print-page print-sheet char-sheet">
       <SheetTop portrait={c.portrait} name={c.name || cs.companion?.name || ''}>
-        <div className="cs-head">
-          <dl className="cs-id cs-id-companion">
-            <dt>Name</dt>
-            <dd className="cs-name">{c.name || cs.companion?.name}</dd>
-            <dt>Ranger</dt>
-            <dd>{ranger || '–'}</dd>
-            <dt>Type</dt>
-            <dd>{cs.companion?.name ?? 'Unknown'}</dd>
-          </dl>
-        </div>
+        <dl className="cs-id">
+          <IdField label="Name" cols={2} name>
+            {c.name || cs.companion?.name}
+          </IdField>
+          <IdField label="Ranger" cols={2}>
+            {ranger || '–'}
+          </IdField>
+          <IdField label="Type" cols={2}>
+            {cs.companion?.name ?? 'Unknown'}
+          </IdField>
+        </dl>
         <StatTable
           cell={(k) => {
             const v = cs.stats[k]
