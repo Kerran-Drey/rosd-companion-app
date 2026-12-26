@@ -461,16 +461,7 @@ form h4 { margin: 12px 0 0; }
 .gc-kind { flex: none; padding: 6px 0; font-size: 0.92em; font-style: italic; color: var(--muted); }
 .gc-body { flex: 1; min-height: 0; line-height: 1.45; }
 .gc-body p { white-space: pre-line; }
-/*
- * A portrait stands above the bottom line on the right, in the proportions of the card itself. The text flows around it:
- * a float as tall as the text's area holds the corner free, and lets text pass above that.
- */
-.has-portrait { position: relative; --pad: 10px; --portrait: 104px; --foot: 27px; --gap: 10px; --slack: 2.9em; --keep: calc(var(--portrait) * 88 / 63 - var(--slack) + 6px); }
-/* On screen the text sets the card's height, and can come out a line or two longer once it flows around the corner: the slack is for that. */
-.has-portrait .gc-body { display: flex; min-height: var(--keep); padding-bottom: var(--slack); }
-.gc-text { flex: 1; min-width: 0; }
-.gc-keep-free { float: right; width: calc(var(--portrait) + var(--gap)); height: var(--text-height, 100%); min-height: var(--keep); shape-outside: inset(calc(100% - var(--keep)) 0 0 0); }
-.gc-portrait { position: absolute; right: var(--pad); bottom: calc(var(--pad) + var(--foot)); width: var(--portrait); aspect-ratio: 63 / 88; border-radius: 4px; object-fit: cover; object-position: center 25%; }
+.gc-body img { float: left; width: 88px; height: 88px; margin: 3px 10px 4px 0; border-radius: 6px; object-fit: cover; object-position: center 25%; }
 .gc-uses { flex: none; display: flex; align-items: center; gap: 6px; padding-top: 6px; }
 .gc-foot { flex: none; display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; padding-top: 3px; border-top: 1px solid var(--line); font-size: 0.85em; color: var(--muted); }
 .enemy-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; }

@@ -82,8 +82,7 @@
 .print-root .game-card .cs-stats td { font-size: 10pt; padding: 0.4mm 0; }
 .print-root .gc-kind { font-size: 6.8pt; padding: 1mm 0; }
 .print-root .gc-body { overflow: hidden; line-height: 1.38; }
-.print-root .has-portrait { --pad: 2.5mm; --portrait: 23mm; --foot: 5.2mm; --gap: 2mm; --slack: 0mm; --keep: calc(var(--portrait) * 88 / 63 + 1.5mm); }
-.print-root .gc-portrait { border-radius: 1mm; }
+.print-root .gc-body img { width: 20mm; height: 20mm; margin: 0.6mm 2mm 0.6mm 0; border-radius: 1mm; }
 .print-root .gc-uses { font-size: 7pt; gap: 1.5mm; padding-top: 1.2mm; }
 .print-root .gc-uses .boxes i { border-color: var(--ink); }
 .print-root .gc-foot { margin-top: 1.2mm; padding-top: 0.6mm; border-top-width: 0.2mm; font-size: 6pt; min-height: 3.4mm; }
@@ -94,8 +93,5 @@
 .print-root .folds { display: block; position: relative; columns: 2; column-gap: 5mm; column-fill: auto; padding-bottom: 7mm; }
 .print-root .folds.cols-3 { columns: 3; }
 .print-root .folds .gc-body { overflow: visible; }
-/* The front half ends in the portrait, too. Its text area's height is measured, as columns have no height to refer to. */
-.print-root .folds .gc-body { display: block; min-height: 0; }
-.print-root .folds .gc-portrait { right: auto; left: calc(63mm - var(--pad) - var(--portrait)); }
 .print-root .folds .gc-foot { position: absolute; left: 2.5mm; bottom: 2.5mm; width: 58mm; }
 .print-root .folds.cols-2::after { content: ''; position: absolute; left: 63mm; top: 0; bottom: 0; border-left: 0.2mm dotted #aaa; }
