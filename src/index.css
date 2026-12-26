@@ -336,18 +336,24 @@ form h4 { margin: 12px 0 0; }
 .cs-xp, .cs-health { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 40px; padding: 4px var(--pad); border-top: 1px solid var(--line); }
 .cs-xp .bar { flex: 1; min-width: 6rem; height: 6px; }
 .cs-health { min-height: 52px; background: var(--band-soft); }
-.cs-health .stepper { border: 0; flex: 1; min-width: 14rem; padding: 0; }
+.cs-health .stepper { border: 0; flex: 1; min-width: 14rem; padding: 0; gap: 14px; }
+.cs-health .stepper-label { text-align: right; }
 
 @media (max-width: 479px) { .char-sheet .stat-value { font-size: 1.05rem; } }
 
-/* The portrait fills the left side of the sheet's top; on a phone, the space next to the name. */
-.with-portrait { display: grid; grid-template-columns: 40% minmax(0, 1fr); }
+/*
+ * The portrait fills the left side of the sheet's top; on a phone, the space next to the name. The band
+ * behind it all is its rim. On a wide screen the rim runs on below the health bar, so that the picture and
+ * the bar end on one line and the headings under them start on one.
+ */
+.with-portrait { --rim: 2px; display: grid; grid-template-columns: 42% minmax(0, 1fr); background: var(--band); }
+.with-portrait > .cs-id, .with-portrait > .cs-xp, .with-portrait > .cs-stats { background: var(--card); }
 .with-portrait > * { grid-column: 1 / -1; min-width: 0; }
 .with-portrait > .cs-id { grid-column: 2; }
 .with-portrait > .cs-portrait { position: relative; grid-area: 1 / 1; min-height: 160px; background: var(--band); }
-.cs-portrait img { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); object-fit: cover; object-position: center 25%; border-radius: 2px; }
+.cs-portrait img { position: absolute; inset: var(--rim) var(--rim) 0; width: calc(100% - 2 * var(--rim)); height: calc(100% - var(--rim)); object-fit: cover; object-position: center 25%; border-radius: 2px; }
 @media (min-width: 640px) {
-  .with-portrait { grid-template-columns: 30% minmax(0, 1fr); grid-template-rows: 1fr; min-height: 230px; }
+  .with-portrait { --rim: 4px; grid-template-columns: 30% minmax(0, 1fr); grid-template-rows: 1fr; min-height: 246px; padding-bottom: var(--rim); }
   .with-portrait > *, .with-portrait > .cs-id { grid-column: 2 / -1; }
   .with-portrait > .cs-portrait { grid-area: 1 / 1 / span 4 / auto; }
 }
@@ -473,3 +479,4 @@ form h4 { margin: 12px 0 0; }
 .panel-body > p { margin: 0; }
 .panel .summary { margin: 0; padding-top: 12px; border-top: 1px solid var(--line); }
 .panel-notes textarea { display: block; min-height: 7rem; border: 0; border-radius: 0; padding: 12px 14px; }
+.scenario-end .primary { flex: 1 1 16rem; }

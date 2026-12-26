@@ -6,6 +6,8 @@ export interface Scenario {
   title: string
   xp: number
   notes?: string
+  /** Added from the scenario page without XP, so the row isn't waiting to be filled in. */
+  played?: true
 }
 
 export interface CampaignInput {
@@ -72,14 +74,16 @@ const isEmptyScenario = (s: Scenario) => !s.xp && !s.title.trim() && !s.notes?.t
 /**
  * Put a finished scenario's XP into the log: into the first row whose XP is
  * still empty (keeping a title or notes typed there), or a new row at the end.
+ * A scenario that was added without XP keeps its row to itself.
  * Trailing blank rows stay blank.
  */
 export function addScenarioToLog(log: Scenario[], entry: Scenario): Scenario[] {
   const lastFilled = log.reduce((last, s, i) => (isEmptyScenario(s) ? last : i), -1)
-  const i = log.findIndex((s, n) => !s.xp && n <= lastFilled + 1)
+  const i = log.findIndex((s, n) => !s.xp && n <= lastFilled + 1 && !s.played)
+  const played = entry.xp ? {} : { played: true as const }
   const out = log.map((s) => ({ ...s }))
   if (i === -1) {
-    out.splice(lastFilled + 1, 0, entry)
+    out.splice(lastFilled + 1, 0, { ...entry, ...played })
     return out
   }
   const row = out[i]
@@ -87,6 +91,7 @@ export function addScenarioToLog(log: Scenario[], entry: Scenario): Scenario[] {
     title: row.title.trim() ? row.title : entry.title,
     xp: entry.xp,
     notes: [row.notes?.trim(), entry.notes?.trim()].filter(Boolean).join('\n') || undefined,
+    ...played,
   }
   return out
 }

@@ -78,4 +78,12 @@ describe('adding a scenario to the log', () => {
       { title: 'New', xp: 5 },
     ])
   })
+
+  it('keeps a scenario added without XP apart from the next one', () => {
+    const first = addScenarioToLog([], { title: '', xp: 0, notes: 'fled' })
+    expect(addScenarioToLog(first, { title: 'Next', xp: 5, notes: 'won' })).toEqual([
+      { title: '', xp: 0, notes: 'fled', played: true },
+      { title: 'Next', xp: 5, notes: 'won' },
+    ])
+  })
 })
