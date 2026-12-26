@@ -259,8 +259,9 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
                     freeText
                     held={c}
                     spellbook={cs.spellbook}
+                    rings={cs.rings}
                     onHeld={(patch) => setCompanion(n, (x) => ({ ...x, ...patch }))}
-                    onChange={(gear, usesSpent) => setCompanion(n, (x) => ({ ...x, gear, usesSpent }))}
+                    onChange={(gear, usesSpent, ringSpellIds) => setCompanion(n, (x) => ({ ...x, gear, usesSpent, ringSpellIds }))}
                   />
                 </div>
               </section>
@@ -382,7 +383,7 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
                 render={() => (
                   <>
                     <PrintCompanionSheet companion={c} sheet={cs} ranger={record.build.name} {...{ lib, showTraits }} />
-                    <CardPages cards={companionCards(cs, lib, printItemTags)} />
+                    <CardPages cards={companionCards(cs, c, lib, printItemTags)} />
                   </>
                 )}
               />

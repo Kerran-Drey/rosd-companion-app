@@ -5,7 +5,7 @@ import type { Ability, Injury, Item, Limitation, RangerClass, Trait } from '../c
 import { computeRecruitment, type RecruitmentResult } from './recruitment.ts'
 import type { LevelBonus, RulesTables, StatDelta } from './rules.ts'
 import { computeSlots, type SlotResult } from './slots.ts'
-import { computeSpellbook, type Spellbook, type SpellbookChoices } from './spellbook.ts'
+import { computeRings, computeSpellbook, type SpellRings, type Spellbook, type SpellbookChoices } from './spellbook.ts'
 import {
   IMPROVABLE_STATS,
   SKILL_KEYS,
@@ -121,6 +121,7 @@ export interface RangerSheet {
   slots: SlotResult
   /** Missing when none is carried. */
   spellbook?: Spellbook
+  rings?: SpellRings
   recruitment: RecruitmentResult
   baseRecruitmentPoints: number
   warnings: Warning[]
@@ -443,9 +444,10 @@ export function computeRanger(build: RangerBuild, ctx: RangerContext, lib: Libra
   warnings.push(...recruitment.warnings)
 
   // --- Item slots ---------------------------------------------------------
+  const carried = build.items.map((id) => t.items.byId.get(id))
   const slots = computeSlots(
     {
-      items: build.items.map((id) => t.items.byId.get(id)),
+      items: carried,
       traits,
       favouredWeaponId: build.favouredWeaponId,
       favouredEquipmentId: build.favouredEquipmentId,
@@ -484,6 +486,7 @@ export function computeRanger(build: RangerBuild, ctx: RangerContext, lib: Libra
     items,
     slots,
     spellbook: computeSpellbook(items, [...classAbilities.map((a) => a.ability), ...abilities], build, openSlot, lib),
+    rings: computeRings(carried, build, lib),
     recruitment,
     baseRecruitmentPoints,
     warnings,

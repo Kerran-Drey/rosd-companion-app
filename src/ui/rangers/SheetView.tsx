@@ -209,7 +209,7 @@ export function SheetActions({ record, sheet, lib }: Pick<EditorProps, 'record' 
         render={() => (
           <>
             <PrintRangerSheet {...{ record, sheet, lib, showTraits }} />
-            <CardPages cards={rangerCards(sheet, printItemTags)} />
+            <CardPages cards={rangerCards(sheet, record.build, printItemTags)} />
           </>
         )}
       />

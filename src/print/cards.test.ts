@@ -23,7 +23,7 @@ const sheet = (patch: Partial<RangerSheet>) => ({ name: 'Ada', classAbilities: [
 
 describe('rangerCards', () => {
   it('gives every ability its own card, also one taken twice', () => {
-    const cards = rangerCards(sheet({ classAbilities: [{ name: 'Innate', description: 'From class' }], abilities: [ability('Zap', true), ability('Zap', true), ability('Dash')] }), () => [])
+    const cards = rangerCards(sheet({ classAbilities: [{ name: 'Innate', description: 'From class' }], abilities: [ability('Zap', true), ability('Zap', true), ability('Dash')] }), {}, () => [])
     expect(cards.map((c) => [c.name, c.kind])).toEqual([
       ['Innate', 'Heroic ability'],
       ['Zap', 'Spell'],
@@ -34,7 +34,7 @@ describe('rangerCards', () => {
   })
 
   it('merges repeated gear unless its uses are tracked, and skips gear without a description', () => {
-    const cards = rangerCards(sheet({ items: [item('Nail'), item('Brew', 2), item('Nail'), item('Brew', 2), item('Mystery', undefined, '')] }), () => [])
+    const cards = rangerCards(sheet({ items: [item('Nail'), item('Brew', 2), item('Nail'), item('Brew', 2), item('Mystery', undefined, '')] }), {}, () => [])
     expect(cards.map((c) => [c.name, c.count, c.uses])).toEqual([
       ['Nail', 2, undefined],
       ['Brew', undefined, 2],
@@ -48,6 +48,7 @@ describe('card colours', () => {
     const kinds = ['basic', 'herb', 'magicItem', 'magicalEquipment'] as const
     const cards = rangerCards(
       sheet({ abilities: [ability('Dash'), ability('Zap', true)], items: kinds.map((kind) => ({ ...item(kind), kind })) }),
+      {},
       () => [],
     )
     expect(cards.map((c) => c.tone)).toEqual(['heroic', 'spell', 'gear', 'herb', 'magic', 'magic'])

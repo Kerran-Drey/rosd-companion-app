@@ -1,3 +1,4 @@
+import type { HookId } from '../content/hooks.ts'
 import type { Item, Trait } from '../content/schema.ts'
 import { hasHook } from '../content/library.ts'
 import type { RulesTables } from './rules.ts'
@@ -6,15 +7,19 @@ import type { Warning } from './types.ts'
 /** Herbs that fit in one herb pouch. */
 const HERBS_PER_POUCH = 2
 
-export interface SlotInput {
+/** How many knives and scrolls the belt and bag hold. */
+export interface HeldCounts {
+  knivesInBelt?: number
+  scrollsInBag?: number
+}
+
+export interface SlotInput extends HeldCounts {
   /** Items in order, listed once for each one carried. An unknown item takes a slot. */
   items: (Item | undefined)[]
   /** Every active trait, including class traits. */
   traits: Trait[]
   favouredWeaponId?: string
   favouredEquipmentId?: string
-  knivesInBelt?: number
-  scrollsInBag?: number
   /** For items, by position, whose slots the usual rules don't decide, such as a companion's own equipment. */
   fixed?: (FixedSlots | undefined)[]
 }
@@ -48,6 +53,17 @@ export interface SlotResult {
   /** Herbs in the pouches, and how many fit. */
   pouch: { held: number; room: number }
   warnings: Warning[]
+}
+
+/**
+ * Uses of the item at a place in the list: its own, or one for each knife in a
+ * belt or scroll in a bag. Only the first belt or bag holds any.
+ */
+export function maxUses(items: (Item | undefined)[], n: number, held: HeldCounts): number | undefined {
+  const isFirst = (hook: HookId) => items.findIndex((i) => hasHook(i, hook)) === n
+  if (isFirst('throwingKnifeBelt')) return held.knivesInBelt || undefined
+  if (isFirst('scrollBag')) return held.scrollsInBag || undefined
+  return items[n]?.maxUses
 }
 
 /** Slots an item takes on its own. One that opens more slots than it fills takes none. */

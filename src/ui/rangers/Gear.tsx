@@ -3,8 +3,8 @@ import type { HookId } from '../../content/hooks.ts'
 import { hasHook, type Library } from '../../content/library.ts'
 import type { Ability, Item } from '../../content/schema.ts'
 import type { CompanionGear } from '../../engine/companion.ts'
-import type { ItemSlots, SlotResult } from '../../engine/slots.ts'
-import type { Spellbook, SpellbookChoices } from '../../engine/spellbook.ts'
+import { maxUses, type HeldCounts, type ItemSlots, type SlotResult } from '../../engine/slots.ts'
+import type { SpellRings, Spellbook, SpellbookChoices } from '../../engine/spellbook.ts'
 import { Picker } from '../components.tsx'
 import { byName, itemTags, toEntry, type EditorProps } from './shared.ts'
 
@@ -21,23 +21,21 @@ export function GearEditor({ record, sheet, lib, setRecord, atTable }: EditorPro
       usesSpent={record.play.usesSpent}
       lib={lib}
       atTable={atTable}
-      onChange={(gear, usesSpent) =>
-        setRecord((r) => ({ ...r, build: { ...r.build, items: gear.flatMap((g) => g.itemId ?? []) }, play: { ...r.play, usesSpent } }))
+      onChange={(gear, usesSpent, ringSpellIds) =>
+        setRecord((r) => ({ ...r, build: { ...r.build, items: gear.flatMap((g) => g.itemId ?? []), ringSpellIds }, play: { ...r.play, usesSpent } }))
       }
       held={b}
       spellbook={sheet.spellbook}
+      rings={sheet.rings}
       onHeld={(patch) => setRecord((r) => ({ ...r, build: { ...r.build, ...patch } }))}
     />
   )
 }
 
-/** What the player put in a knife belt, scroll bag or spellbook. */
-interface Held extends SpellbookChoices {
-  knivesInBelt?: number
-  scrollsInBag?: number
-}
+/** What the player put in a knife belt, scroll bag, spellbook or spell ring. */
+type Held = SpellbookChoices & HeldCounts
 
-/** Gear by item slot, for a ranger or a companion. Spent uses follow their item when it moves or another is removed. */
+/** Gear by item slot, for a ranger or a companion. Spent uses and ring spells follow their item when it moves or another is removed. */
 export function SlotList({
   gear,
   slots: s,
@@ -47,6 +45,7 @@ export function SlotList({
   freeText,
   held,
   spellbook,
+  rings,
   onChange,
   onHeld,
 }: {
@@ -60,30 +59,26 @@ export function SlotList({
   freeText?: boolean
   held: Held
   spellbook?: Spellbook
-  onChange: (gear: CompanionGear[], usesSpent: number[]) => void
+  rings?: SpellRings
+  onChange: (gear: CompanionGear[], usesSpent: number[], ringSpellIds: string[]) => void
   onHeld: (patch: Held) => void
 }) {
   const entries = [...lib.tables.items.all].sort((x, y) => x.kind.localeCompare(y.kind) || byName(x, y)).map((i) => toEntry(i, itemTags))
   const uses = gear.map((_, n) => usesSpent[n] ?? 0)
+  const ringSpells = gear.map((_, n) => held.ringSpellIds?.[n] ?? '')
 
   const move = (n: number, d: number) => {
     const m = n + d
-    const g = [...gear]
-    const u = [...uses]
-    ;[g[n], g[m]] = [g[m], g[n]]
-    ;[u[n], u[m]] = [u[m], u[n]]
-    onChange(g, u)
+    const swap = <T,>(list: T[]) => list.with(n, list[m]).with(m, list[n])
+    onChange(swap(gear), swap(uses), swap(ringSpells))
   }
-  const remove = (n: number) =>
-    onChange(
-      gear.filter((_, k) => k !== n),
-      uses.filter((_, k) => k !== n),
-    )
-  const insert = (g: CompanionGear, at = gear.length) => onChange(gear.toSpliced(at, 0, g), uses.toSpliced(at, 0, 0))
+  const remove = (n: number) => onChange(gear.toSpliced(n, 1), uses.toSpliced(n, 1), ringSpells.toSpliced(n, 1))
+  const insert = (g: CompanionGear, at = gear.length) => 
+    onChange(gear.toSpliced(at, 0, g), uses.toSpliced(at, 0, 0), ringSpells.toSpliced(at, 0, ''))
   const fromLibrary = (id: string): CompanionGear => ({ name: lib.tables.items.byId.get(id)?.name ?? 'Unknown item', itemId: id })
   // One belt, bag and book count, however many are carried.
-  const isFirst = (n: number, hook: HookId) =>
-    gear.findIndex((g) => hasHook(g.itemId ? lib.tables.items.byId.get(g.itemId) : undefined, hook)) === n
+  const items = gear.map((g) => (g.itemId ? lib.tables.items.byId.get(g.itemId) : undefined))
+  const isFirst = (n: number, hook: HookId) => items.findIndex((i) => hasHook(i, hook)) === n
   const picker = (
     <Picker
       entries={entries}
@@ -101,8 +96,8 @@ export function SlotList({
       </p>
       <ol className="slots">
         {gear.map((g, n) => {
-          const item = g.itemId ? lib.tables.items.byId.get(g.itemId) : undefined
-          const max = atTable ? item?.maxUses : undefined
+          const item = items[n]
+          const max = atTable ? maxUses(items, n, held) : undefined
           return (
             <li key={`${g.itemId ?? g.name}-${n}`} data-slot={s.items[n].label} className={s.items[n].over ? 'over' : undefined}>
               <details>
@@ -132,12 +127,15 @@ export function SlotList({
                   )}
                 </>
               )}
+              {rings && hasHook(item, 'spellRing') && (
+                <SpellMenu label="Ring Spell" prefix="Ring Spell" options={rings.options} value={rings.spells[n]?.id} onChange={(id) => onHeld({ ringSpellIds: ringSpells.with(n, id ?? '') })} />
+              )}
               {max ? (
                 <Uses
                   name={item?.name ?? g.name}
                   max={max}
-                  spent={uses[n]}
-                  onChange={(v) => onChange(gear, uses.with(n, v))}
+                  spent={Math.min(uses[n], max)}
+                  onChange={(v) => onChange(gear, uses.with(n, v), ringSpells)}
                 />
               ) : null}
               <span className="actions">
@@ -162,7 +160,7 @@ export function SlotList({
         {gear.length + s.empty.length === 0 && <li className="muted">No gear.</li>}
       </ol>
       {atTable && uses.some((x) => x > 0) && (
-        <button type="button" onClick={() => onChange(gear, [])}>
+        <button type="button" onClick={() => onChange(gear, [], ringSpells)}>
           Restore all uses
         </button>
       )}
@@ -201,7 +199,7 @@ function CountMenu({ label, one, many, value, onChange }: { label: string; one: 
   )
 }
 
-/** Choose a spell to keep in the spellbook. The menu shows its label while it is empty. */
+/** Choose a spell to keep in a spellbook or ring. The menu shows its label while it is empty. */
 function SpellMenu({
   label,
   prefix,

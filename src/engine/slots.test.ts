@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { hookedItem, hookedTrait, testRules } from '../test/fixtures.ts'
-import { computeSlots, type SlotInput } from './slots.ts'
+import { computeSlots, maxUses, type SlotInput } from './slots.ts'
 
 const knife = hookedItem('item:knife', ['throwingKnife'])
 const belt = hookedItem('item:belt', ['throwingKnifeBelt'], { slotModifier: 1 })
@@ -114,5 +114,12 @@ describe('item slots', () => {
     const r = slots({ items: [twoHanded, rope, rope, rope, rope] })
     expect(r.items.map((i) => i.over)).toEqual([false, false, false, false, true])
     expect(r.warnings.map((w) => w.code)).toEqual(['slots.over'])
+  })
+
+  it('has a use for each knife in the belt and scroll in the bag', () => {
+    const items = [belt, bag, belt, hookedItem('item:potion', [], { maxUses: 1 })]
+    const uses = (held: object) => items.map((_, n) => maxUses(items, n, held))
+    expect(uses({ knivesInBelt: 4, scrollsInBag: 2 })).toEqual([4, 2, undefined, 1])
+    expect(uses({ knivesInBelt: 0 })).toEqual([undefined, undefined, undefined, 1])
   })
 })
