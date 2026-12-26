@@ -1,6 +1,6 @@
 import type { Library } from '../../content/library.ts'
 import type { Ability, Item, ItemKind, Limitation, Trait } from '../../content/schema.ts'
-import type { CompanionSheet } from '../../engine/companion.ts'
+import { STARTING_SKILL_BONUS, type CompanionSheet } from '../../engine/companion.ts'
 import type { RangerBuild, RangerSheet } from '../../engine/ranger.ts'
 import type { CompanionProgressionRow, RulesTables } from '../../engine/rules.ts'
 import { SKILL_LABELS, STAT_LABELS, type SkillKey } from '../../engine/types.ts'
@@ -37,21 +37,21 @@ export function abilityTags(a: Ability): string[] {
   return tags
 }
 
-/** The slots an item takes, when that is not the usual one. One that also makes room for others shows what it adds. */
-function slotTag(i: Item): string[] {
-  const taken = 1 - i.slotModifier
+/** Slots taken, when that is not the usual one. An item that also makes room for others shows what it adds. */
+function slotTag(taken: number): string[] {
   if (taken === 1) return []
   return [taken < 0 ? `adds ${-taken} slot${taken === -1 ? '' : 's'}` : `${taken} slots`]
 }
 
 /** Tags for a printed sheet or card, without the item slots. */
-export const printItemTags = (i: Item): string[] => itemTags({ ...i, slotModifier: 0 })
+export const printItemTags = (i: Item): string[] => itemTags(i, 1)
 
-export function itemTags(i: Item): string[] {
+/** `taken` is the slots it takes where it is, when that is not what its listing says. */
+export function itemTags(i: Item, taken = 1 - i.slotModifier): string[] {
   const tags: string[] = []
   if (i.kind !== 'basic') tags.push(ITEM_KIND_LABELS[i.kind])
   if (i.utility) tags.push('utility')
-  tags.push(...slotTag(i))
+  tags.push(...slotTag(taken))
   if (i.maxUses) tags.push(`${i.maxUses} use${i.maxUses === 1 ? '' : 's'}`)
   return tags
 }
@@ -107,11 +107,17 @@ export function rangerAbilityRows(sheet: RangerSheet): { key: string; name: stri
 }
 
 /** The skill bonuses in a companion's listing, as written there. */
-export function listedCompanionSkills(cs: CompanionSheet): string[] {
+function listedCompanionSkills(cs: CompanionSheet): string[] {
   return (cs.companion?.traitsAndSkills ?? '')
     .split(/[,;\n]/)
     .map((x) => x.trim())
     .filter((x) => /[+-]\s*\d+\s*$/.test(x))
+}
+
+/** The listed skills and the one the player raised at the start. */
+export function startingCompanionSkills(cs: CompanionSheet, startingSkill: SkillKey | undefined): string[] {
+  const own = startingSkill && cs.startingSkillOptions.includes(startingSkill)
+  return [...listedCompanionSkills(cs), ...(own ? [`${SKILL_LABELS[startingSkill]} +${STARTING_SKILL_BONUS}`] : [])]
 }
 
 /** Skills raised through progression, with their new bonus. */

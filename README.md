@@ -11,7 +11,7 @@ device.
 
 The one exception is the author's own homebrew, which ships built in: the
 Blood Knight class (with its traits, limitations, Vampiric Bite and Swarm of
-Bats) and the Throwing Knife Belt and Scroll Bag items.
+Bats), the Throwing Knife Belt and Scroll Bag items, and a plain Scroll.
 
 ## Status
 
@@ -127,6 +127,8 @@ npm run build      # production build in dist/
   XP costs, the level bonus rotation, recruitment multipliers, stat caps,
   item slots, gear and injury effects. They come from the player's rulebook
   too. A pack can carry them, or they can be loaded as their own JSON file.
+  Three small ones are in the code: herbs per pouch (`slots.ts`), and a
+  companion's extra slots and starting skill bonus (`companion.ts`).
 - **Rule hooks** (`src/content/hooks.ts`) link the few entries that need code,
   such as the trait that cancels the heavy armour Move penalty. The code holds
   only the SHA-256 of each name; the hook attaches when an imported entry's

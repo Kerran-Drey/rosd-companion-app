@@ -3,136 +3,146 @@ import { hasHook } from '../content/library.ts'
 import type { RulesTables } from './rules.ts'
 import type { Warning } from './types.ts'
 
+/** Herbs that fit in one herb pouch. */
+const HERBS_PER_POUCH = 2
+
 export interface SlotInput {
-  /** Items in slot order; an item listed twice takes two slots. */
-  items: Item[]
+  /** Items in order, listed once for each one carried. An unknown item takes a slot. */
+  items: (Item | undefined)[]
   /** Every active trait, including class traits. */
   traits: Trait[]
   favouredWeaponId?: string
   favouredEquipmentId?: string
-  knivesInBelt: number
-  scrollsInBag: number
+  knivesInBelt?: number
+  scrollsInBag?: number
+  /** For items, by position, whose slots the usual rules don't decide, such as a companion's own equipment. */
+  fixed?: (FixedSlots | undefined)[]
 }
 
-export interface SlotAdjustment {
-  reason: string
+export interface FixedSlots {
   slots: number
+  label?: string
 }
 
-export interface SlotResult {
-  /** Slots the ranger can fill. */
-  open: number
-  /** Slot entries filled. */
-  used: number
-  /** Slots the items take, counting one that takes two as two and one that takes none as none. */
-  taken: number
-  /** Slots there are, counted the same way. As many are left as between `used` and `open`. */
-  total: number
-  modifier: number
-  adjustments: SlotAdjustment[]
-  warnings: Warning[]
-}
-
-/** Slots an item takes. One that opens more slots than it fills takes none. */
-export const slotsTaken = (item: Item | undefined): number => Math.max(0, 1 - (item?.slotModifier ?? 0))
-
-export interface SlotLabel {
-  /** Such as "Slot 1", "Slots 2–3" or "No slot". */
+export interface ItemSlots {
+  /** Slots this entry takes. The first of several items that share a slot takes it for all of them. */
+  slots: number
+  /** Such as "Slot 1", "Slots 2–3", "In pouch" or "No slot". */
   label: string
   /** Past the slots there are. */
   over: boolean
 }
 
-/** The slots each item is in, in order, followed by the empty ones. */
-export function slotLabels(items: (Item | undefined)[], total: number): SlotLabel[] {
-  let last = 0
-  const filled = items.map((item) => {
-    const n = slotsTaken(item)
-    if (n === 0) return { label: 'No slot', over: false }
-    const first = last + 1
-    last += n
-    return { label: n === 1 ? `Slot ${first}` : `Slots ${first}–${last}`, over: last > total }
-  })
-  const empty = Array.from({ length: Math.max(0, total - last) }, (_, k) => ({ label: `Slot ${last + k + 1}`, over: false }))
-  return [...filled, ...empty]
+export interface SlotResult {
+  /** Where each item is, in the order given. */
+  items: ItemSlots[]
+  /** Labels of the slots left. */
+  empty: string[]
+  /** Slots the items take. */
+  taken: number
+  /** Slots there are. */
+  total: number
+  /** Items carried, and how many entries there is room for at one line per item, as the spreadsheet counted. */
+  used: number
+  open: number
+  /** Herbs in the pouches, and how many fit. */
+  pouch: { held: number; room: number }
+  warnings: Warning[]
 }
 
+/** Slots an item takes on its own. One that opens more slots than it fills takes none. */
+const ownSlots = (item: Item | undefined): number => Math.max(0, 1 - (item?.slotModifier ?? 0))
+
+const isScroll = (item: Item | undefined) => item?.kind === 'scroll' || hasHook(item, 'scroll')
+
 /**
- * Item slots, ported from the sheet's slot modifier column. Where the
- * sheet's formula disagreed with the rule it described, this follows the
- * rule:
- * - trait slot modifiers count (the sheet only looked up items);
- * - a throwing knife master fits two knives in a slot, so knives need
- *   ceil(n / 2) slots;
- * - a scrollmaster fits three scrolls in a slot, so scrolls cost
- *   ceil(n / 3) slots (the sheet added them as a bonus instead).
+ * Item slots. Each item takes the slots its listing says, except that:
+ * - the first throwing knife or dagger is free;
+ * - a throwing knife master fits several knives in a slot, and a
+ *   scrollmaster several scrolls;
+ * - herbs in a herb pouch take none;
+ * - one spellbook is free for a spellbook caster, and a favoured weapon or
+ *   piece of equipment takes one slot less;
+ * - what is in a knife belt or scroll bag counts towards the belt or bag.
  */
-export function computeSlots(input: SlotInput, rules: RulesTables): SlotResult {
+export function computeSlots(input: SlotInput, rules: { itemSlots: RulesTables['itemSlots'] }): SlotResult {
   const cfg = rules.itemSlots
-  const adjustments: SlotAdjustment[] = []
-  const add = (reason: string, slots: number) => {
-    if (slots !== 0) adjustments.push({ reason, slots })
-  }
+  const { items, fixed = [] } = input
   const traitActive = (hook: Parameters<typeof hasHook>[1]) => input.traits.some((t) => hasHook(t, hook))
+  const slots = items.map((item, n) => fixed[n]?.slots ?? ownSlots(item))
+  /** By position: the item whose slot this one shares. */
+  const sharesWith = new Map<number, number>()
+  const inPouch = new Set<number>()
 
-  for (const item of input.items) add(`item:${item.id}`, item.slotModifier)
-  for (const trait of input.traits) add(`trait:${trait.id}`, trait.slotModifier)
-
-  const knifeMaster = traitActive('throwingKnifeMaster')
-  // A knife that is always free has its own slot modifier.
-  const takesSlot = (i: Item) => i.slotModifier <= 0
-  const loose = input.items.filter((i) => hasHook(i, 'throwingKnife') && takesSlot(i)).length
-  if (loose > 0) {
-    const free = cfg.firstThrowingKnifeFree ? 1 : 0
-    const remaining = Math.max(0, loose - free)
-    const needed = knifeMaster ? Math.ceil(remaining / cfg.throwingKnivesPerSlotForMaster) : remaining
-    add('throwingKnives', loose - needed)
-  } else if (cfg.firstDaggerFree && input.items.some((i) => hasHook(i, 'dagger') && takesSlot(i))) {
-    add('firstDagger', 1)
-  }
-
-  if (traitActive('spellbookCaster') && input.items.some((i) => hasHook(i, 'spellbook'))) {
-    add('spellbookCaster', 1)
-  }
-
-  if (
-    traitActive('favouredWeapon') &&
-    input.favouredWeaponId &&
-    input.items.some((i) => i.id === input.favouredWeaponId)
-  ) {
-    add('favouredWeapon', 1)
-  }
-  if (
-    traitActive('favouredMagicalEquipment') &&
-    input.favouredEquipmentId &&
-    input.items.some((i) => i.id === input.favouredEquipmentId)
-  ) {
-    add('favouredMagicalEquipment', 1)
-  }
-
-  if (input.items.some((i) => hasHook(i, 'throwingKnifeBelt')) && input.knivesInBelt > 0) {
-    const extra = Math.max(0, input.knivesInBelt - 1)
-    const needed = knifeMaster ? Math.ceil(extra / cfg.throwingKnivesPerSlotForMaster) : extra
-    add('knifeBelt', -needed)
-  }
-
-  if (input.items.some((i) => hasHook(i, 'scrollBag')) && input.scrollsInBag > 0) {
-    const n = input.scrollsInBag
-    const needed = traitActive('scrollmaster') ? Math.ceil(n / cfg.scrollsPerSlotForScrollmaster) : n
-    add('scrollBag', -needed)
-  }
-
-  const modifier = adjustments.reduce((s, a) => s + a.slots, 0)
-  const open = Math.max(cfg.minSlots, Math.min(cfg.maxSlots, cfg.baseSlots + modifier))
-  const used = input.items.length
-  const taken = input.items.reduce((s, i) => s + slotsTaken(i), 0)
-  const total = open + taken - used
-  const warnings: Warning[] = []
-  if (used > open) {
-    warnings.push({
-      code: 'slots.over',
-      message: `The items take ${taken} item slots, but there are only ${total}.`,
+  /** Positions of items that take a slot under the usual rules. */
+  const loose = (test: (i: Item | undefined) => boolean) => items.flatMap((item, n) => (!fixed[n] && slots[n] > 0 && test(item) ? [n] : []))
+  /** Fit several items in one slot. */
+  const share = (positions: number[], perSlot: number) =>
+    positions.forEach((n, k) => {
+      if (k % perSlot === 0) return
+      slots[n] = 0
+      sharesWith.set(n, positions[k - (k % perSlot)])
     })
+  const oneLess = (test: (i: Item) => boolean) => {
+    const n = items.findIndex((item, k) => !!item && slots[k] > 0 && test(item))
+    if (n >= 0) slots[n] -= 1
   }
-  return { open, used, taken, total, modifier, adjustments, warnings }
+
+  const herbs = loose((i) => i?.kind === 'herb')
+  const pouchRoom = HERBS_PER_POUCH * items.filter((i) => hasHook(i, 'herbPouch')).length
+  for (const n of herbs.slice(0, pouchRoom)) {
+    slots[n] = 0
+    inPouch.add(n)
+  }
+
+  const perKnifeSlot = traitActive('throwingKnifeMaster') ? cfg.throwingKnivesPerSlotForMaster : 1
+  const knives = loose((i) => hasHook(i, 'throwingKnife'))
+  const daggers = loose((i) => hasHook(i, 'dagger'))
+  // One of them is free: the dagger, when the knives need as many slots without the free one.
+  const needed = (count: number) => Math.ceil(count / perKnifeSlot)
+  const knifeSaves = cfg.firstThrowingKnifeFree && needed(knives.length - 1) < needed(knives.length)
+  if (cfg.firstDaggerFree && daggers.length && !(knives.length && knifeSaves)) slots[daggers[0]] = 0
+  else if (cfg.firstThrowingKnifeFree && knives.length) slots[knives.shift()!] = 0
+  share(knives, perKnifeSlot)
+
+  if (traitActive('scrollmaster')) share(loose(isScroll), cfg.scrollsPerSlotForScrollmaster)
+
+  if (traitActive('spellbookCaster')) oneLess((i) => hasHook(i, 'spellbook'))
+  if (traitActive('favouredWeapon')) oneLess((i) => i.id === input.favouredWeaponId)
+  if (traitActive('favouredMagicalEquipment')) oneLess((i) => i.id === input.favouredEquipmentId)
+
+  const belt = items.findIndex((i) => hasHook(i, 'throwingKnifeBelt'))
+  if (belt >= 0) slots[belt] += needed(Math.max(0, (input.knivesInBelt ?? 0) - 1))
+  const bag = items.findIndex((i) => hasHook(i, 'scrollBag'))
+  if (bag >= 0) slots[bag] += Math.ceil((input.scrollsInBag ?? 0) / (traitActive('scrollmaster') ? cfg.scrollsPerSlotForScrollmaster : 1))
+
+  const extra =
+    input.traits.reduce((s, t) => s + t.slotModifier, 0) + items.reduce((s, i) => s + Math.max(0, (i?.slotModifier ?? 0) - 1), 0)
+  const total = Math.max(cfg.minSlots, Math.min(cfg.maxSlots, cfg.baseSlots + extra))
+
+  let taken = 0
+  const placed = slots.map((n, k): ItemSlots => {
+    if (n === 0) {
+      return { slots: 0, label: fixed[k]?.label ?? (inPouch.has(k) ? 'In pouch' : 'No slot'), over: false }
+    }
+    const first = taken + 1
+    taken += n
+    return { slots: n, label: n === 1 ? `Slot ${first}` : `Slots ${first}–${taken}`, over: taken > total }
+  })
+  for (const [n, k] of sharesWith) placed[n] = { ...placed[k], slots: 0 }
+
+  const warnings: Warning[] = []
+  if (taken > total) {
+    warnings.push({ code: 'slots.over', message: `The items take ${taken} item slots, but there are only ${total}.` })
+  }
+  return {
+    items: placed,
+    empty: Array.from({ length: Math.max(0, total - taken) }, (_, k) => `Slot ${taken + k + 1}`),
+    taken,
+    total,
+    used: items.length,
+    open: total - taken + items.length,
+    pouch: { held: inPouch.size, room: pouchRoom },
+    warnings,
+  }
 }

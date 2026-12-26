@@ -163,11 +163,16 @@ h3 { margin: 20px 0 8px; font-size: 1.05rem; }
 .slots { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .slots li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 4px 0; }
 .slots > li[data-slot]::before { content: attr(data-slot); font-style: italic; width: 5em; flex: none; color: var(--muted); }
+.add-extras { align-items: flex-start; margin-top: 10px; }
+.add-extras .add-area { flex-basis: 100%; }
+.slots .pouch-picker { width: auto; max-width: 12rem; }
+.starting-skill { display: grid; gap: 4px; margin-top: 8px; }
 .slots > li.over::before { color: var(--danger); }
 .slots details { flex: 1; min-width: 10em; background: none; border: 0; padding: 0; margin: 0; }
-.slots summary { font-weight: 400; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.slots li summary { font-weight: 400; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .slot-name { flex: 1; }
 .slots .actions button { width: 40px; padding: 0; }
+.slots .actions { margin-left: auto; }
 .uses { display: flex; gap: 6px; }
 .pip { width: 28px; height: 28px; min-height: 0; border-radius: 50%; padding: 0; background: var(--accent); border-color: var(--accent); }
 .pip.spent { background: transparent; border-color: var(--line); }
@@ -272,14 +277,10 @@ form h4 { margin: 12px 0 0; }
 .progression-points { font-weight: 700; text-align: right; }
 .progression-reward { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .progression-reward select { flex: 1 1 10rem; min-width: 0; }
-.companion-gear > summary { cursor: pointer; }
-.companion-gear .row input { flex: 1; min-width: 0; }
 .companion-head { display: flex; gap: 12px; align-items: center; margin-top: 12px; }
 .companion-head label { flex: 1; min-width: 0; }
 .companion-head input { width: 100%; }
 
-
-.companion-section .entry-head .uses { margin-left: auto; }
 
 /*
  * ---- Character sheet, after the original spreadsheet: dark header bands, serif type, ruled cells ----
@@ -401,7 +402,7 @@ form h4 { margin: 12px 0 0; }
 .char-sheet .slots > li { padding: 4px var(--pad); }
 .slots > li.slot-empty { justify-content: flex-start; min-height: var(--row, 40px); }
 .char-sheet .slots details { background: none; }
-@media (min-width: 640px) and (pointer: fine) { .char-sheet .slots .actions button { width: 32px; min-height: 32px; } }
+@media (min-width: 640px) and (pointer: fine) { .char-sheet .slots .actions button { width: 32px; min-height: 32px; } .char-sheet .slots .pouch-picker { height: 32px; min-height: 32px; padding-block: 0; } }
 .char-sheet textarea { border: 0; border-radius: 0; flex: 1; min-height: 6rem; padding: 8px var(--pad); background: transparent; }
 .char-sheet details { border-radius: 4px; }
 .char-sheet .note { margin: 0; padding: 8px var(--pad); border-radius: 0; border-width: 1px 0; }
@@ -461,7 +462,17 @@ form h4 { margin: 12px 0 0; }
 .gc-kind { flex: none; padding: 6px 0; font-size: 0.92em; font-style: italic; color: var(--muted); }
 .gc-body { flex: 1; min-height: 0; line-height: 1.45; }
 .gc-body p { white-space: pre-line; }
-.gc-body img { float: left; width: 88px; height: 88px; margin: 3px 10px 4px 0; border-radius: 6px; object-fit: cover; }
+/*
+ * A portrait fills the bottom right corner in the proportions of the card itself. The text flows around it:
+ * a float as tall as the text's area holds the corner free, and lets text pass above that.
+ */
+.has-portrait { position: relative; --pad: 10px; --portrait: 104px; --foot: 27px; --gap: 10px; --slack: 2.9em; --keep: calc(var(--portrait) * 88 / 63 - var(--foot) - var(--slack) + 6px); }
+/* On screen the text sets the card's height, and can come out a line or two longer once it flows around the corner: the slack is for that. */
+.has-portrait .gc-body { display: flex; min-height: var(--keep); padding-bottom: var(--slack); }
+.gc-text { flex: 1; min-width: 0; }
+.gc-keep-free { float: right; width: calc(var(--portrait) + var(--gap)); height: var(--text-height, 100%); min-height: var(--keep); shape-outside: inset(calc(100% - var(--keep)) 0 0 0); }
+.gc-portrait { position: absolute; right: var(--pad); bottom: var(--pad); width: var(--portrait); aspect-ratio: 63 / 88; border-radius: 4px; object-fit: cover; object-position: center 25%; }
+.has-portrait .gc-foot { margin-right: calc(var(--portrait) + var(--gap)); }
 .gc-uses { flex: none; display: flex; align-items: center; gap: 6px; padding-top: 6px; }
 .gc-foot { flex: none; display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; padding-top: 3px; border-top: 1px solid var(--line); font-size: 0.85em; color: var(--muted); }
 .enemy-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; }

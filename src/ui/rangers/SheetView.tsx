@@ -49,7 +49,7 @@ export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: Ed
             <span className="cs-num">{sheet.level}</span>
           </IdField>
           <IdField label="Class" cols={2}>
-            {sheet.className || '–'}
+            {sheet.className || (record.build.classId ? '–' : 'Ranger')}
           </IdField>
         </dl>
         <div className="cs-xp">

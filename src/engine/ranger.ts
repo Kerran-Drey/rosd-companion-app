@@ -434,7 +434,7 @@ export function computeRanger(build: RangerBuild, ctx: RangerContext, lib: Libra
   // --- Item slots ---------------------------------------------------------
   const slots = computeSlots(
     {
-      items,
+      items: build.items.map((id) => t.items.byId.get(id)),
       traits,
       favouredWeaponId: build.favouredWeaponId,
       favouredEquipmentId: build.favouredEquipmentId,

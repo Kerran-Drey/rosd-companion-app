@@ -75,6 +75,8 @@ export const companionStateSchema = z.object({
   progressionChoices: z.record(z.string(), z.string()).default({}),
   /** The companion's gear. Missing until first edited: then it starts from the companion's listed gear. */
   gear: z.array(z.object({ name: z.string(), itemId: z.string().optional() })).optional(),
+  /** The skill the player raised when the companion joined. */
+  startingSkill: z.enum(SKILL_KEYS).optional(),
   /** Uses spent per gear entry, by position. */
   usesSpent: z.array(z.number().int().min(0)).default([]),
   /** The companion's traits (itemId holds the trait id). Missing until first edited. */
