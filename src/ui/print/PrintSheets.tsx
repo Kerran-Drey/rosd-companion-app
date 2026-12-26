@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 import type { Library } from '../../content/library.ts'
-import type { CompanionSheet } from '../../engine/companion.ts'
+import type { CompanionGear, CompanionSheet } from '../../engine/companion.ts'
 import { formatWithDamage, type RangerSheet } from '../../engine/ranger.ts'
-import { slotLabels } from '../../engine/slots.ts'
+import type { SlotResult } from '../../engine/slots.ts'
 import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, STAT_LABELS } from '../../engine/types.ts'
 import type { CompanionRecord, RangerRecord } from '../../storage/rangers.ts'
-import { abilityTags, companionSkillGains, printItemTags, listedCompanionSkills, rangerAbilityRows, rewardLabel } from '../rangers/shared.ts'
+import { abilityTags, companionSkillGains, printItemTags, rangerAbilityRows, rewardLabel, startingCompanionSkills } from '../rangers/shared.ts'
 import { IdField, SheetTop } from '../SheetTop.tsx'
 import { fmt } from '../util.ts'
 import { Boxes } from './Boxes.tsx'
@@ -30,7 +30,6 @@ export function PrintRangerSheet({
   const { stats, baseStats, damage, xp, slots } = sheet
   const { play, build } = record
   const used = new Set(play.usedAbilities)
-  const labels = slotLabels(build.items.map((id) => lib.tables.items.byId.get(id)), slots.total)
   return (
     <div className="print-page print-sheet char-sheet">
       <SheetTop portrait={record.portrait} name={build.name}>
@@ -42,7 +41,7 @@ export function PrintRangerSheet({
             <span className="cs-num">{sheet.level}</span>
           </IdField>
           <IdField label="Class" cols={2}>
-            {sheet.className || '–'}
+            {sheet.className || (build.classId ? '–' : 'Ranger')}
           </IdField>
         </dl>
         <div className="cs-xp">
@@ -99,19 +98,7 @@ export function PrintRangerSheet({
         </Section>
       </div>
       <Section title="Items">
-        <ol className="print-slots">
-          {labels.map(({ label }, n) => {
-            const item = lib.tables.items.byId.get(build.items[n])
-            return (
-              <li key={n}>
-                <em>{label}</em>
-                <span>{item?.name ?? (build.items[n] ? 'Unknown item' : '')}</span>
-                {item && <Tags tags={printItemTags(item)} />}
-                {item?.maxUses && <Boxes count={item.maxUses} marked={play.usesSpent[n]} />}
-              </li>
-            )
-          })}
-        </ol>
+        <Slots gear={build.items.map((itemId) => ({ name: 'Unknown item', itemId }))} slots={slots} usesSpent={play.usesSpent} lib={lib} />
         {(build.knivesInBelt > 0 || build.scrollsInBag > 0) && (
           <p className="cs-pad">
             {[
@@ -154,7 +141,7 @@ export function PrintCompanionSheet({
   showTraits: boolean
 }) {
   const used = new Set(c.usedAbilities)
-  const skills = listedCompanionSkills(cs)
+  const skills = startingCompanionSkills(cs, c.startingSkill)
   const gains = companionSkillGains(cs)
   return (
     <div className="print-page print-sheet char-sheet">
@@ -212,19 +199,8 @@ export function PrintCompanionSheet({
           </div>
         </Section>
       </div>
-      <Section title="Gear">
-        <ul className="cs-rows">
-          {cs.gear.map((g, n) => {
-            const item = g.itemId ? lib.tables.items.byId.get(g.itemId) : undefined
-            return (
-              <li key={n}>
-                <span>{item?.name ?? g.name}</span>
-                {item && <Tags tags={printItemTags(item)} />}
-                {item?.maxUses && <Boxes count={item.maxUses} marked={c.usesSpent[n]} />}
-              </li>
-            )
-          })}
-        </ul>
+      <Section title="Items">
+        <Slots gear={cs.gear} slots={cs.slots} usesSpent={c.usesSpent} lib={lib} />
       </Section>
       <Section title={`Progression · ${c.progressionPoints} points`}>
         <ul className="print-progression">
@@ -241,6 +217,30 @@ export function PrintCompanionSheet({
         </ul>
       </Section>
     </div>
+  )
+}
+
+/** Each item with its slot, then the empty slots to write in. */
+function Slots({ gear, slots, usesSpent, lib }: { gear: CompanionGear[]; slots: SlotResult; usesSpent: number[]; lib: Library }) {
+  return (
+    <ol className="print-slots">
+      {gear.map((g, n) => {
+        const item = g.itemId ? lib.tables.items.byId.get(g.itemId) : undefined
+        return (
+          <li key={n}>
+            <em>{slots.items[n].label}</em>
+            <span>{item?.name ?? g.name}</span>
+            {item && <Tags tags={printItemTags(item)} />}
+            {item?.maxUses && <Boxes count={item.maxUses} marked={usesSpent[n]} />}
+          </li>
+        )
+      })}
+      {slots.empty.map((label) => (
+        <li key={label}>
+          <em>{label}</em>
+        </li>
+      ))}
+    </ol>
   )
 }
 

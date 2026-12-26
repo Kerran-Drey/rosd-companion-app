@@ -1,14 +1,15 @@
 import { Fragment, useState } from 'react'
-import { companionBudget, computeCompanion, needsChoice } from '../../engine/companion.ts'
+import { STARTING_SKILL_BONUS, companionBudget, computeCompanion, needsChoice } from '../../engine/companion.ts'
 import { POISON_NOTE } from '../../engine/ranger.ts'
-import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, STAT_LABELS } from '../../engine/types.ts'
+import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, STAT_LABELS, type SkillKey } from '../../engine/types.ts'
 import { newCompanion, type CompanionRecord } from '../../storage/rangers.ts'
 import { ConfirmButton, Picker, Stepper, Toggle, Warnings } from '../components.tsx'
 import { fmt } from '../util.ts'
 import { Portrait, PortraitButtons } from '../Portrait.tsx'
 import { IdField, SheetTop } from '../SheetTop.tsx'
+import { SlotList } from './Gear.tsx'
 import { ThemePicker } from './ThemePicker.tsx'
-import { CompanionAbilities, CompanionGearList, CompanionTraits } from './CompanionParts.tsx'
+import { AddAbility, AddTrait, CompanionAbilities, CompanionTraits } from './CompanionParts.tsx'
 import { companionCards } from '../../print/cards.ts'
 import { CardPages } from '../print/CardPages.tsx'
 import { PrintButton } from '../print/PrintButton.tsx'
@@ -18,9 +19,9 @@ import {
   byName,
   companionSkillGains,
   generalTraitRules,
-  listedCompanionSkills,
   printItemTags,
   rewardLabel,
+  startingCompanionSkills,
   toEntry,
   type EditorProps,
 } from './shared.ts'
@@ -60,7 +61,7 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
         const c = record.companions[n]
         const health = typeof cs.stats.health === 'number' ? cs.stats.health : undefined
         const theme = themeStyle(c.theme ?? record.theme)
-        const listedSkills = listedCompanionSkills(cs)
+        const startingSkills = startingCompanionSkills(cs, c.startingSkill)
         const skillGains = companionSkillGains(cs)
         const setChoice = (points: number, v: string) =>
           setCompanion(n, (x) => {
@@ -144,7 +145,6 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
                   <CompanionTraits
                     traits={cs.traits}
                     list={cs.traitList}
-                    lib={lib}
                     onChange={(traits) => setCompanion(n, (x) => ({ ...x, traits }))}
                   />
                 )}
@@ -153,14 +153,7 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
                   abilities={cs.abilities}
                   notes={cs.spellNotes}
                   used={c.usedAbilities}
-                  lib={lib}
                   onUsed={(usedAbilities) => setCompanion(n, (x) => ({ ...x, usedAbilities }))}
-                  onAdd={(id) =>
-                    setCompanion(n, (x) => ({
-                      ...x,
-                      extraAbilities: [...x.extraAbilities, id],
-                    }))
-                  }
                   onRemoveAdded={(k) =>
                     setCompanion(n, (x) => ({
                       ...x,
@@ -229,21 +222,45 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
                 <section className="cs-sec">
                   <h4 className="cs-band">Skills</h4>
                   <div className="cs-pad">
-                    {listedSkills.length > 0 ? <p>{listedSkills.join(', ')}</p> : <p className="muted">None listed.</p>}
+                    {startingSkills.length > 0 ? <p>{startingSkills.join(', ')}</p> : <p className="muted">None listed.</p>}
                     {skillGains.length > 0 && (
                       <p>
                         <strong>Now:</strong> {skillGains.join(', ')}
                       </p>
                     )}
+                    {cs.startingSkillOptions.length > 0 && (
+                      <label className="starting-skill">
+                        +{STARTING_SKILL_BONUS} to one skill at level 0
+                        <select
+                          value={c.startingSkill ?? ''}
+                          onChange={(e) => setCompanion(n, (x) => ({ ...x, startingSkill: (e.target.value || undefined) as SkillKey | undefined }))}
+                        >
+                          <option value="">Choose…</option>
+                          {cs.startingSkillOptions.map((k) => (
+                            <option key={k} value={k}>
+                              {SKILL_LABELS[k]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                   </div>
                 </section>
               </div>
-              <CompanionGearList
-                gear={cs.gear}
-                usesSpent={c.usesSpent}
-                lib={lib}
-                onChange={(gear, usesSpent) => setCompanion(n, (x) => ({ ...x, gear, usesSpent }))}
-              />
+              <section className="cs-sec cs-items">
+                <h4 className="cs-band">Items</h4>
+                <div className="cs-pad">
+                  <SlotList
+                    gear={cs.gear}
+                    slots={cs.slots}
+                    usesSpent={c.usesSpent}
+                    lib={lib}
+                    atTable
+                    freeText
+                    onChange={(gear, usesSpent) => setCompanion(n, (x) => ({ ...x, gear, usesSpent }))}
+                  />
+                </div>
+              </section>
               <section className="cs-sec progression">
                 <h4 className="cs-band">
                   Progression · {c.progressionPoints} points
@@ -314,7 +331,10 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
               <div className="cs-pad stack">
                 <details>
                   <summary>Other stat adjustments</summary>
-                  <p className="muted">For changes the app does not track, such as a gear swap that changes a stat.</p>
+                  <p className="muted">
+                    For changes the app does not track. The stat line already counts the starting equipment, so use this if a gear swap changes a
+                    stat.
+                  </p>
                   {STAT_KEYS.map((k) => (
                     <Stepper
                       key={k}
@@ -328,6 +348,15 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
                       }
                     />
                   ))}
+                  <div className="actions wrap add-extras">
+                    {showTraits && (
+                      <AddTrait list={cs.traitList} lib={lib} onChange={(traits) => setCompanion(n, (x) => ({ ...x, traits }))} />
+                    )}
+                    <AddAbility
+                      lib={lib}
+                      onAdd={(id) => setCompanion(n, (x) => ({ ...x, extraAbilities: [...x.extraAbilities, id] }))}
+                    />
+                  </div>
                 </details>
                 <Warnings warnings={cs.warnings.filter((w) => w.code !== 'condition.poisoned' && w.code !== 'companion.progressionChoice')} />
                 <ConfirmButton

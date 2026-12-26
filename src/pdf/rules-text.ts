@@ -1,5 +1,6 @@
 import type { Injury, Item, Trait } from '../content/schema.ts'
 import { progressionFromRows } from '../engine/progression-import.ts'
+import { readNumber } from '../engine/numbers.ts'
 import type { LevelBonus, RulesPatch, RulesTables, StatDelta } from '../engine/rules.ts'
 import { IMPROVABLE_STATS, STAT_LABELS } from '../engine/types.ts'
 import type { Book, PageLayout, TableRow } from './flow.ts'
@@ -10,20 +11,6 @@ import type { StatLine } from './stat-blocks.ts'
  * tables. Only the shape of the sentence is in the code; every number comes
  * from the player's book. A number that is not found is reported.
  */
-
-const WORDS: Record<string, number> = {
-  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, once: 1, twice: 2,
-}
-
-/** "3", "+3", "eight", "1⁄2". */
-export function readNumber(s: string | undefined): number | undefined {
-  if (!s) return undefined
-  const t = s.toLowerCase().replace(/[\u2212\u2013]/g, '-').trim()
-  if (/^(1[\u2044/]2|\u00bd)$/.test(t)) return 0.5
-  if (t in WORDS) return WORDS[t]
-  const n = Number(t)
-  return t !== '' && Number.isFinite(n) ? n : undefined
-}
 
 const N = '([+\\-\\u2212\\u2013]?\\d+(?:\\.\\d+)?(?:\\u20442)?|one|two|three|four|five|six|seven|eight|nine|ten|once|twice)'
 

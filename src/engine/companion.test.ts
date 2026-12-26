@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { hookedItem, hookedTrait, testLibrary, testRules } from '../test/fixtures.ts'
 import type { CompanionSheet, CompanionState } from './companion.ts'
-import { companionBudget, computeCompanion } from './companion.ts'
+import { STARTING_SKILL_BONUS, companionBudget, computeCompanion } from './companion.ts'
+import { computeSlots } from './slots.ts'
 
 const source = { pack: 'test' }
 
@@ -16,6 +17,8 @@ const sheet = (cost: number | null): CompanionSheet => ({
   traitList: [],
   progression: { steps: [], next: undefined },
   gear: [],
+  slots: computeSlots({ items: [], traits: [] }, testRules),
+  startingSkillOptions: [],
   recruitmentCost: cost,
   warnings: [],
 })
@@ -119,5 +122,31 @@ describe('companion progression and gear', () => {
     const hard = hookedTrait('trait:hard', ['endureHardship'], { name: 'Tough Going' })
     const lib2 = testLibrary({ companions: [companion], traits: [hard] })
     expect(computeCompanion(state({ hardy: true }), lib2, rules).traits.map((t) => t.name)).toEqual(['Tough Going'])
+  })
+
+  it('counts only what a companion carries on top of its equipment', () => {
+    const axe = hookedItem('item:axe', ['twoHandedWeapon'], { name: 'Great Axe', slotModifier: -1 })
+    const magicAxe = hookedItem('item:axe2', ['twoHandedWeapon'], { name: 'Great Axe, Keen', nameHash: 'keen', kind: 'magicWeapon', slotModifier: -1 })
+    const rope = hookedItem('item:rope', [], { name: 'Rope' })
+    const carry = (extra: object, ...names: string[]) => {
+      const lib2 = testLibrary({ companions: [{ ...companion, gear: 'Great Axe', ...extra }], items: [axe, magicAxe, rope] })
+      const gear = names.map((name) => ({ name, itemId: [axe, magicAxe, rope].find((i) => i.name === name)?.id }))
+      const { taken, total, items } = computeCompanion(state({ gear }), lib2, rules).slots
+      return { taken, total, labels: items.map((i) => i.label) }
+    }
+    expect(carry({}, 'Great Axe', 'Rope')).toEqual({ taken: 1, total: 2, labels: ['Equipment', 'Slot 1'] })
+    expect(carry({}, 'Great Axe, Keen', 'Rope', 'Mystery')).toEqual({ taken: 3, total: 2, labels: ['Slot 1', 'Slot 2', 'Slot 3'] })
+    expect(carry({}, 'Great Axe', 'Great Axe').labels).toEqual(['Equipment', 'Slots 1–2'])
+    expect(carry({ traitsAndSkills: 'Animal, Climb +2' }).total).toBe(0)
+    expect(carry({ description: 'This helper can carry two scrolls for others.' }).total).toBe(4)
+  })
+
+  it('raises one skill the companion does not have, except for animals', () => {
+    const s = computeCompanion(state({ startingSkill: 'swim' }), lib, rules)
+    expect(s.skills).toEqual({ climb: 2, readRunes: 5, swim: STARTING_SKILL_BONUS })
+    expect(s.startingSkillOptions).not.toContain('climb')
+    expect(computeCompanion(state({ startingSkill: 'climb' }), lib, rules).skills.climb).toBe(2)
+    const animal = testLibrary({ companions: [{ ...companion, traitsAndSkills: 'Animal, Climb +2' }] })
+    expect(computeCompanion(state({ startingSkill: 'swim' }), animal, rules).skills).toEqual({ climb: 2 })
   })
 })

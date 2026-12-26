@@ -5,11 +5,24 @@ import { Boxes } from './print/Boxes.tsx'
 import { fmt } from './util.ts'
 
 /** One card: an enemy, ability, spell or piece of gear. The same on screen and in print. */
-export function GameCard({ card, className = '', style, textSize }: { card: PrintCard; className?: string; style?: CSSProperties; textSize?: string }) {
+export function GameCard({
+  card,
+  className = '',
+  style,
+  textSize,
+  textHeight,
+}: {
+  card: PrintCard
+  className?: string
+  style?: CSSProperties
+  textSize?: string
+  /** In pixels, for text set in columns: how much of it is next to or above the portrait. */
+  textHeight?: number
+}) {
   const { enemy } = card
   const kind = [card.kind, ...(card.tags ?? [])].filter(Boolean).join(' · ')
   return (
-    <article className={`game-card tone-${card.tone} ${className}`} style={style}>
+    <article className={`game-card tone-${card.tone} ${card.portrait ? 'has-portrait' : ''} ${className}`} style={style}>
       <h3>
         {card.name}
         {card.count && ` ×${card.count}`}
@@ -36,10 +49,13 @@ export function GameCard({ card, className = '', style, textSize }: { card: Prin
         </table>
       )}
       {kind && <p className="gc-kind">{kind}</p>}
-      <div className="gc-body" style={{ fontSize: textSize }}>
-        {card.portrait && <img src={card.portrait} alt="" />}
-        <p>{card.text}</p>
+      <div className="gc-body" style={{ fontSize: textSize, '--text-height': textHeight && `${textHeight}px` } as CSSProperties}>
+        <div className="gc-text">
+          {card.portrait && <span className="gc-keep-free" />}
+          <p>{card.text}</p>
+        </div>
       </div>
+      {card.portrait && <img className="gc-portrait" src={card.portrait} alt="" />}
       {card.uses && (
         <div className="gc-uses">
           Uses <Boxes count={card.uses} />

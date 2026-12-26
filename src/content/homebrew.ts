@@ -6,7 +6,7 @@ import { contentPackSchema } from './schema.ts'
 /**
  * The author's own homebrew, which ships with the app: the Blood Knight
  * class with its traits, limitations, Vampiric Bite and Swarm of Bats, plus
- * the Throwing Knife Belt and Scroll Bag.
+ * the Throwing Knife Belt, the Scroll Bag and a plain Scroll to carry.
  *
  * Where the Blood Knight uses a book entry (one trait and one innate spell),
  * it refers to it by name hash only. Those entries appear once the player
@@ -33,6 +33,7 @@ export async function buildHomebrewPack(): Promise<ContentPack> {
   const knight = await entry('Blood Knight')
   const belt = await entry('Throwing Knife Belt (Utility)')
   const bag = await entry('Scroll Bag (Utility)')
+  const scroll = await entry('Scroll')
 
   const traits = [
     {
@@ -172,6 +173,19 @@ export async function buildHomebrewPack(): Promise<ContentPack> {
       kind: 'basic' as const,
       utility: true,
       slotModifier: 1,
+    },
+    {
+      id: `item:${scroll.nameHash}`,
+      name: scroll.parsed.display,
+      nameHash: scroll.nameHash,
+      baseHash: scroll.nameHash,
+      description: 'One spell, written down to be cast once. Note which spell it holds.',
+      hooks: hooksFor('item', [scroll.nameHash]),
+      source,
+      kind: 'scroll' as const,
+      utility: false,
+      slotModifier: 0,
+      maxUses: 1,
     },
   ]
 

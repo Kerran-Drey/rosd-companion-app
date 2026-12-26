@@ -6,13 +6,14 @@ import { buildLibrary } from './library.ts'
 import { parseName } from './names.ts'
 
 describe('homebrew pack', () => {
-  it('builds a valid pack with the Blood Knight and the two utility items', async () => {
+  it('builds a valid pack with the Blood Knight and its items', async () => {
     const pack = await buildHomebrewPack()
     expect(pack.kind).toBe('builtin')
     expect(pack.classes.map((c) => c.name)).toEqual(['Blood Knight'])
     expect(pack.items.map((i) => [i.name, i.hooks])).toEqual([
       ['Throwing Knife Belt', ['throwingKnifeBelt']],
       ['Scroll Bag', ['scrollBag']],
+      ['Scroll', ['scroll']],
     ])
     expect(pack.abilities.map((a) => a.name)).toEqual(['Vampiric Bite', 'Swarm of Bats'])
     expect(pack.rules).toBeUndefined()
