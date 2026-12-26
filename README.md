@@ -146,7 +146,7 @@ To deploy it from the Cloudflare dashboard:
    build command empty and the deploy command at `npx wrangler deploy`.
 3. **Save and Deploy**. Later pushes to `main` deploy on their own.
 4. Put the Worker's `https://….workers.dev` address in `.env.production` as
-   `VITE_SYNC_URL`. Until then the app hides the Party tab.
+   `VITE_SYNC_URL`. Without one the app hides the Party tab.
 
 To host the app elsewhere, add its address to `ALLOWED_ORIGINS` in
 `server/wrangler.jsonc`.
