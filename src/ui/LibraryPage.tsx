@@ -8,6 +8,7 @@ import type { EnemyPortraits } from '../storage/table.ts'
 import { EnemyPortraitsView } from './EnemyPortraitsView.tsx'
 import { HomebrewEditor } from './homebrew/HomebrewEditor.tsx'
 import { APP_VERSION } from './AppVersion.tsx'
+import { BackupView } from './BackupView.tsx'
 import { counts, TABLE_LABELS } from './labels.ts'
 import { ImportBanner, PdfImport } from './PdfImport.tsx'
 import type { LibraryState } from './useLibrary.ts'
@@ -235,6 +236,7 @@ export function LibraryPage({
 
       {state.stored.length === 0 && <p>Nothing imported yet.</p>}
       <CopyDetails state={state} />
+      <BackupView />
 
       <h3>Browse</h3>
       {TABLES.map((t) => {

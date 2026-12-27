@@ -27,6 +27,7 @@ dist-ssr
 # the private test fixtures built from them.
 fixtures/private/
 *.pack.json
+*.backup.json
 *.csv
 *.pdf
 *.xlsx
