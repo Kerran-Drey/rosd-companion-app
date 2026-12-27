@@ -25,9 +25,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run build
+      # A repository named <owner>.github.io is served at the root, any other under its name.
+      - name: Find the base path
         env:
-          BASE_PATH: /${{ github.event.repository.name }}/
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+        run: |
+          if [ "${REPO,,}" = "${OWNER,,}.github.io" ]; then base=/; else base="/$REPO/"; fi
+          echo "BASE_PATH=$base" >> "$GITHUB_ENV"
+      - run: npm run build
       # Single-page app: serve index.html for unknown paths too.
       - run: cp dist/index.html dist/404.html
       - uses: actions/configure-pages@v5
