@@ -33,8 +33,9 @@ The **Rangers** tab keeps any number of rangers on the device:
 - **Sheet**: the ranger at the table, with final stats and damage modifiers,
   a health tracker, conditions and hunger, skills, abilities, traits, item
   slots with uses left, permanent injuries, recruitment points and notes.
-- **Levels**: campaign XP (add a scenario's XP in one tap) and the level-up
-  log, one choice per level with its bonus and alternatives.
+- **Levels**: the ranger's XP and the level-up log, one choice per level with
+  its bonus and alternatives. XP is the starting level's, plus everything in
+  the campaign log, plus the ranger's own (`rangerXp` in `src/storage/rangers.ts`).
 - **Companions**: any number of companions, their stat lines with injuries,
   conditions and progression, and the RP budget and companion limit.
 
@@ -93,9 +94,10 @@ the enemy when it has one.
 
 The **Scenario** tab holds the scenario being played: the enemies on the
 table with their stat lines and defeat counters, other XP, and notes. One
-button adds the total to the next empty row of the campaign log (and,
-optionally, to every ranger), and another clears the scenario. The
-**Campaign** log keeps notes for each scenario and is saved on the device.
+button adds the total to the next empty row of the campaign log, and another
+clears the scenario. The **Campaign** log keeps notes for each scenario and is
+saved on the device. Every ranger gains the XP in the log, and changing or
+removing a row changes their XP with it.
 
 **Print to PDF** on the ranger sheet and on each companion prints the sheet in
 its wide layout, with boxes to tick, followed by cut-out cards (63 × 88 mm,

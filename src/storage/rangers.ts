@@ -120,8 +120,13 @@ export const rangerRecordSchema = z.object({
   build: buildSchema,
   /** Players in the party, for recruitment points. */
   players: z.number().int().min(1),
-  /** XP the ranger has earned in the campaign so far. */
+  /**
+   * The ranger's XP on top of the starting level, as it was before the ranger
+   * followed a campaign log. Only read while `otherXp` is missing.
+   */
   campaignXp: z.number().min(0),
+  /** XP this ranger has beyond the campaign log; negative when it missed some. Set by `settleXp`. */
+  otherXp: z.number().optional(),
   companions: z.array(companionStateSchema).default([]),
   play: playStateSchema.default({ wounds: 0, usesSpent: [], notes: '', usedAbilities: [] }),
   /** A small picture as a data URL, chosen by the player. */
@@ -178,6 +183,25 @@ export function newCompanion(companionId: string, name: string): CompanionRecord
     hardy: false,
     wounds: 0,
   }
+}
+
+/**
+ * XP on top of the starting level: everything the campaign log earned, plus
+ * the ranger's own. A ranger not settled yet may have part of the log counted
+ * in its own number already, so it has the larger of the two.
+ */
+export function rangerXp(r: RangerRecord, logXp: number): number {
+  return r.otherXp === undefined ? Math.max(r.campaignXp, logXp) : Math.max(0, logXp + r.otherXp)
+}
+
+/** Make a ranger follow the campaign log from now on, without losing XP it already had. */
+export function settleXp(r: RangerRecord, logXp: number): RangerRecord {
+  return r.otherXp === undefined ? { ...r, otherXp: rangerXp(r, logXp) - logXp } : r
+}
+
+/** The ranger with its XP written out, to go where another campaign log applies. */
+export function detachXp(r: RangerRecord, logXp: number): RangerRecord {
+  return { ...r, campaignXp: rangerXp(r, logXp), otherXp: undefined }
 }
 
 const FILE_FORMAT = 'rosd-companion/ranger@1'

@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { computeCompanion } from '../../engine/companion.ts'
 import { computeRanger, type RangerBuild } from '../../engine/ranger.ts'
 import { syncRareTraits } from '../../engine/rare.ts'
-import { newRanger, parseRangerJson, rangerToJson, type RangerRecord } from '../../storage/rangers.ts'
+import { detachXp, newRanger, parseRangerJson, rangerToJson, rangerXp, type RangerRecord } from '../../storage/rangers.ts'
 import { ConfirmButton } from '../components.tsx'
 import { download } from '../util.ts'
 import type { LibraryState } from '../useLibrary.ts'
@@ -23,7 +23,18 @@ const VIEWS: [View, string][] = [
   ['companions', 'Companions'],
 ]
 
-export function RangersPage({ library, rangers, linked }: { library: LibraryState; rangers: RangersState; linked: boolean }) {
+export function RangersPage({
+  library,
+  rangers,
+  logXp,
+  linked,
+}: {
+  library: LibraryState
+  rangers: RangersState
+  /** XP from the campaign log, which every ranger gains. */
+  logXp: number
+  linked: boolean
+}) {
   const [openId, setOpenId] = useState<string>()
   const [openCompanion, setOpenCompanion] = useState<number>()
   const [message, setMessage] = useState<string>()
@@ -47,6 +58,7 @@ export function RangersPage({ library, rangers, linked }: { library: LibraryStat
         record={open}
         library={library}
         rangers={rangers}
+        logXp={logXp}
         openCompanion={openCompanion}
         onClose={() => {
           setOpenId(undefined)
@@ -101,7 +113,7 @@ export function RangersPage({ library, rangers, linked }: { library: LibraryStat
       ) : (
         <ul className="packs">
           {rangers.rangers.map((r) => {
-            const s = computeRanger(r.build, { players: r.players, campaignXp: r.campaignXp }, lib, rules)
+            const s = computeRanger(r.build, { players: r.players, campaignXp: rangerXp(r, logXp) }, lib, rules)
             return (
               <li key={r.id} className="ranger-card themed" style={themeStyle(r.theme)}>
                 <button type="button" className="ranger-open" onClick={() => setOpenId(r.id)}>
@@ -116,7 +128,7 @@ export function RangersPage({ library, rangers, linked }: { library: LibraryStat
                   </span>
                 </button>
                 <div className="actions">
-                  <button type="button" onClick={() => download(`${(r.build.name || 'ranger').replace(/[^a-z0-9]+/gi, '-')}.ranger.json`, rangerToJson(r))}>
+                  <button type="button" onClick={() => download(`${(r.build.name || 'ranger').replace(/[^a-z0-9]+/gi, '-')}.ranger.json`, rangerToJson(detachXp(r, logXp)))}>
                     Export
                   </button>
                   <ConfirmButton onConfirm={() => void rangers.remove(r.id)}>Delete</ConfirmButton>
@@ -172,12 +184,14 @@ function RangerEditor({
   record,
   library,
   rangers,
+  logXp,
   openCompanion,
   onClose,
 }: {
   record: RangerRecord
   library: LibraryState
   rangers: RangersState
+  logXp: number
   openCompanion?: number
   onClose: () => void
 }) {
@@ -196,8 +210,8 @@ function RangerEditor({
     (f: (b: RangerBuild) => RangerBuild) => update({ ...record, build: syncRareTraits(record.build, f(record.build), lib) }, record),
     [update, record, lib],
   )
-  const sheet = computeRanger(record.build, { players: record.players, campaignXp: record.campaignXp }, lib, rules)
-  const props: EditorProps = { record, sheet, lib, rules, setRecord, setBuild }
+  const sheet = computeRanger(record.build, { players: record.players, campaignXp: rangerXp(record, logXp) }, lib, rules)
+  const props: EditorProps = { record, sheet, lib, rules, logXp, setRecord, setBuild }
 
   return (
     <section className="editor themed" style={themeStyle(record.theme)}>

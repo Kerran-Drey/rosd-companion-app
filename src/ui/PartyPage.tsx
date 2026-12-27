@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import { earnedXp } from '../engine/campaign.ts'
 import { secretFrom } from '../party/crypto.ts'
 import type { PartyManager } from '../party/manager.ts'
 import { linkOf, type PartyState } from '../party/session.ts'
-import type { RangerRecord } from '../storage/rangers.ts'
+import { detachXp, settleXp, type RangerRecord } from '../storage/rangers.ts'
 import type { CampaignState, CurrentScenario } from '../storage/table.ts'
 import { ConfirmButton, Toggle } from './components.tsx'
 import type { Party } from './useParty.ts'
@@ -93,7 +94,7 @@ export function PartyPage({
         </div>
       )}
       {party ? (
-        <Current party={party} local={local.rangers} onLeft={onLeft} canShare={canShare} />
+        <Current party={party} local={local} onLeft={onLeft} canShare={canShare} />
       ) : (
         <>
           {invite ? (
@@ -244,14 +245,16 @@ function Current({
   canShare,
 }: {
   party: Party
-  local: RangerRecord[]
+  local: { rangers: RangerRecord[]; campaign: CampaignState }
   onLeft: (table: Awaited<ReturnType<PartyManager['leave']>>) => Promise<void>
   canShare: boolean
 }) {
   const { manager, session, state: s } = party
   const [keepAll, setKeepAll] = useState(false)
   const [error, setError] = useState<string>()
-  const outside = local.filter((r) => !s.rangers.some((x) => x.id === r.id))
+  const outside = local.rangers.filter((r) => !s.rangers.some((x) => x.id === r.id))
+  /** The ranger keeps the XP it had here, and follows the party's log from now on. */
+  const bring = (r: RangerRecord) => session.addRanger(settleXp(detachXp(r, earnedXp(local.campaign)), earnedXp(s.campaign)))
   const live = s.joined && s.status !== 'closed' && s.status !== 'missing'
 
   const leave = (
@@ -337,7 +340,7 @@ function Current({
               {outside.map((r) => (
                 <li key={r.id}>
                   <strong>{nameOf(r)}</strong>
-                  <button type="button" onClick={() => session.addRanger(r)}>
+                  <button type="button" onClick={() => bring(r)}>
                     Bring to the party
                   </button>
                 </li>

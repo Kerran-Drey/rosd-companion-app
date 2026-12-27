@@ -1,4 +1,6 @@
 import { db as appDb, saveRanger, saveState, type CompanionDb, type PartyRow } from '../storage/db.ts'
+import { earnedXp } from '../engine/campaign.ts'
+import { detachXp } from '../storage/rangers.ts'
 import type { Part } from './content.ts'
 import { newRow, PartySession, seedRow, type PartySeed, type PartyState, type Socket } from './session.ts'
 
@@ -62,15 +64,19 @@ export class PartyManager {
 
   /**
    * Leave the party. Rangers from this device return to it as they are now,
-   * and so does the campaign on the device that started the party. Returns the
-   * campaign when it came back.
+   * and so does the campaign on the device that started the party. Elsewhere the
+   * rangers keep the XP they earned with the party. Returns the campaign when it
+   * came back.
    */
   async leave({ keepAll = false }: { keepAll?: boolean } = {}): Promise<Pick<PartyState, 'campaign' | 'scenario'> | undefined> {
     const s = this.session
     if (!s) return undefined
     const { rangers, campaign, scenario, joined } = s.getState()
     if (joined) {
-      for (const r of rangers) if (keepAll || s.row.mine.includes(r.id)) await saveRanger(r, this.db)
+      const logXp = earnedXp(campaign)
+      for (const r of rangers) {
+        if (keepAll || s.row.mine.includes(r.id)) await saveRanger(s.row.started ? r : detachXp(r, logXp), this.db)
+      }
       if (s.row.started) {
         await saveState('campaign', campaign, this.db)
         await saveState('currentScenario', scenario, this.db)

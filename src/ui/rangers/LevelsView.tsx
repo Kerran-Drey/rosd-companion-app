@@ -1,7 +1,7 @@
-import { useState } from 'react'
 import { levelOptions, withoutLevel, type LevelChoice } from '../../engine/ranger.ts'
 import { IMPROVABLE_STATS, SKILL_KEYS, SKILL_LABELS, STAT_LABELS, type ImprovableStat } from '../../engine/types.ts'
 import { maxLevel } from '../../engine/xp.ts'
+import { settleXp } from '../../storage/rangers.ts'
 import { Picker, Stepper, Warnings, type PickerEntry } from '../components.tsx'
 import { abilityTags, byName, toEntry, type EditorProps } from './shared.ts'
 
@@ -36,8 +36,8 @@ function blankChoice(kind: LevelChoice['kind']): LevelChoice {
 
 /** XP and the level-up log. */
 export function LevelsView(props: EditorProps) {
-  const { record, sheet, rules, setRecord, setBuild } = props
-  const [gain, setGain] = useState('')
+  const { record, sheet, rules, logXp, setRecord, setBuild } = props
+  const { otherXp } = settleXp(record, logXp)
   const top = Math.min(maxLevel(rules), Math.max(sheet.level, record.build.levels.length))
   const levels = Array.from({ length: top }, (_, i) => i + 1)
   const setChoice = (l: number, c: LevelChoice) =>
@@ -52,28 +52,20 @@ export function LevelsView(props: EditorProps) {
   return (
     <div className="stack">
       <div className="card">
+        <p>
+          <strong>{logXp} XP from the campaign log.</strong> Scenarios in the Campaign tab count for every ranger.
+        </p>
         <label>
-          Campaign XP earned by this ranger
+          Other XP for this ranger
           <input
             type="number"
             inputMode="numeric"
-            min={0}
-            value={record.campaignXp}
-            onChange={(e) => setRecord((r) => ({ ...r, campaignXp: Math.max(0, Number(e.target.value) || 0) }))}
+            placeholder="0"
+            value={otherXp || ''}
+            onChange={(e) => setRecord((r) => ({ ...r, otherXp: Number(e.target.value) || 0 }))}
           />
         </label>
-        <form
-          className="row"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const n = Number(gain)
-            if (n) setRecord((r) => ({ ...r, campaignXp: Math.max(0, r.campaignXp + n) }))
-            setGain('')
-          }}
-        >
-          <input type="number" inputMode="numeric" placeholder="XP from a scenario" value={gain} onChange={(e) => setGain(e.target.value)} aria-label="XP to add" />
-          <button type="submit">Add XP</button>
-        </form>
+        <p className="muted">For XP outside the log. Use a negative number if this ranger missed a scenario.</p>
         <p className="muted">
           Level {sheet.level}, {sheet.xp.xp} XP in total
           {record.build.startingLevel ? ` (including level ${record.build.startingLevel} at the start)` : ''}

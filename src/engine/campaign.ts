@@ -27,6 +27,11 @@ export interface CampaignResult {
   earnedXp: number
 }
 
+/** XP the campaign gave since tracking started, which every ranger gains. */
+export function earnedXp({ currentXp, scenarios }: Pick<CampaignInput, 'currentXp' | 'scenarios'>): number {
+  return scenarios.reduce((a, s) => a + s.xp, currentXp)
+}
+
 /** The GM tab: party XP and level from the imported level and the scenario log. */
 export function computeCampaign(input: CampaignInput, rules: RulesTables): CampaignResult {
   const startingXp = xpForLevel(input.highestLevel, rules) + input.currentXp
@@ -40,7 +45,7 @@ export function computeCampaign(input: CampaignInput, rules: RulesTables): Campa
     startingXp,
     runningTotals,
     party: xpProgress(total, rules),
-    earnedXp: input.currentXp + input.scenarios.reduce((a, s) => a + s.xp, 0),
+    earnedXp: earnedXp(input),
   }
 }
 

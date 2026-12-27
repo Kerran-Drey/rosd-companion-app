@@ -2,10 +2,9 @@ import { useState } from 'react'
 import { addScenarioToLog, computeEncounter } from '../engine/campaign.ts'
 import type { CampaignState, CurrentScenario, EnemyPortraits } from '../storage/table.ts'
 import { emptyScenario } from '../storage/table.ts'
-import { ConfirmButton, Picker, Stepper, Toggle } from './components.tsx'
+import { ConfirmButton, Picker, Stepper } from './components.tsx'
 import { byName } from './rangers/shared.ts'
 import type { LibraryState } from './useLibrary.ts'
-import type { RangersState } from './useRangers.ts'
 import { GameCard } from './GameCard.tsx'
 import { enemyCard } from '../print/cards.ts'
 import { CardPages } from './print/CardPages.tsx'
@@ -18,7 +17,6 @@ export function ScenarioPage({
   scenario,
   setScenario,
   setCampaign,
-  rangers,
   enemyPortraits,
 }: {
   state: LibraryState
@@ -27,11 +25,9 @@ export function ScenarioPage({
   scenario: CurrentScenario
   setScenario: (f: (s: CurrentScenario) => CurrentScenario) => void
   setCampaign: (f: (c: CampaignState) => CampaignState) => void
-  rangers: RangersState
 }) {
   const lib = state.library
   const [picking, setPicking] = useState(false)
-  const [toRangers, setToRangers] = useState(true)
   const [message, setMessage] = useState<string>()
   const enemies = lib.tables.enemies
   const otherXp = scenario.extraXp.reduce((a, x) => a + x.xp, 0)
@@ -56,11 +52,8 @@ export function ScenarioPage({
     if (scenario.addedToCampaign) return
     setCampaign((c) => ({ ...c, scenarios: addScenarioToLog(c.scenarios, { title: scenario.title.trim(), xp, notes: notes || undefined }) }))
     setScenario((s) => ({ ...s, addedToCampaign: true }))
-    if (toRangers) {
-      for (const r of rangers.rangers) rangers.update({ ...r, campaignXp: r.campaignXp + xp }, r)
-    }
     const added = [xp ? `${xp} XP` : '', notes ? 'the notes' : ''].filter(Boolean).join(' and ')
-    setMessage(`Added ${added} to the campaign log${xp && toRangers && rangers.rangers.length ? ', and the XP to every ranger' : ''}.`)
+    setMessage(`Added ${added} to the campaign log${xp ? '. Every ranger gains the XP' : ''}.`)
   }
 
   return (
@@ -193,7 +186,6 @@ export function ScenarioPage({
         />
       </section>
 
-      <Toggle label="Also add the XP to every ranger" checked={toRangers} onChange={setToRangers} />
       {message && <p role="status">{message}</p>}
       <div className="actions wrap scenario-end">
         <ConfirmButton

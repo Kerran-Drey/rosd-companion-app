@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { CompanionDb, deleteRanger, listRangers, saveRanger } from './db.ts'
-import { newCompanion, newRanger, parseRangerJson, rangerToJson } from './rangers.ts'
+import { detachXp, newCompanion, newRanger, rangerXp, settleXp, parseRangerJson, rangerToJson } from './rangers.ts'
 
 describe('ranger storage', () => {
   it('saves, lists newest first and deletes rangers', async () => {
@@ -34,6 +34,38 @@ describe('ranger storage', () => {
 
   it('rejects other files', () => {
     expect(() => parseRangerJson('{"format":"something-else"}')).toThrow('Not a ranger file.')
+  })
+})
+
+describe('ranger XP', () => {
+  const at = (campaignXp: number, otherXp?: number) => ({ ...newRanger('A'), campaignXp, otherXp })
+
+  it('follows the campaign log once settled', () => {
+    const r = settleXp(at(0), 100)
+    expect(r.otherXp).toBe(0)
+    expect(rangerXp(r, 100)).toBe(100)
+    expect(rangerXp(r, 250)).toBe(250)
+    expect(rangerXp(r, 60)).toBe(60)
+  })
+
+  it('does not count XP twice that was already added to the ranger, and loses none', () => {
+    expect(rangerXp(settleXp(at(100), 100), 150)).toBe(150)
+    expect(rangerXp(settleXp(at(40), 100), 100)).toBe(100)
+    expect(rangerXp(settleXp(at(130), 100), 150)).toBe(180)
+  })
+
+  it('settles only once and never goes below zero', () => {
+    const r = at(500, -30)
+    expect(settleXp(r, 100)).toBe(r)
+    expect(rangerXp(r, 100)).toBe(70)
+    expect(rangerXp(r, 10)).toBe(0)
+  })
+
+  it('keeps the XP when a ranger moves to another campaign log', () => {
+    const file = rangerToJson(detachXp(at(0, 20), 100))
+    const back = parseRangerJson(file)
+    expect(rangerXp(settleXp(back, 0), 0)).toBe(120)
+    expect(rangerXp(settleXp(back, 100), 100)).toBe(120)
   })
 })
 

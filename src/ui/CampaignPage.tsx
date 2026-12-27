@@ -86,6 +86,7 @@ export function CampaignPage({
       </div>
 
       <h3>Scenario log</h3>
+      <p className="muted">Every ranger gains the XP listed here and levels up from their own starting level.</p>
       <ol className="scenario-log">
         {rows.map((s, i) => (
           <li key={i} className="card">

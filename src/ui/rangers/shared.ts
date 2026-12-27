@@ -14,6 +14,8 @@ export interface EditorProps {
   sheet: RangerSheet
   lib: Library
   rules: RulesTables
+  /** XP from the campaign log, which every ranger gains. */
+  logXp: number
   setRecord: (f: (r: RangerRecord) => RangerRecord) => void
   setBuild: (f: (b: RangerBuild) => RangerBuild) => void
 }
