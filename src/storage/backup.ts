@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { contentPackSchema } from '../content/schema.ts'
 import { db, listPacks, listRangers, loadState, saveState, type CompanionDb, type StateValue } from './db.ts'
-import { rangerRecordSchema } from './rangers.ts'
+import { earnedXp } from '../engine/campaign.ts'
+import { detachXp, rangerRecordSchema } from './rangers.ts'
 import {
   campaignStateSchema,
   currentScenarioSchema,
@@ -77,14 +78,6 @@ export async function restoreBackup(text: string, database: CompanionDb = db): P
       await database.packs.put({ id: pack.id, name: pack.name, kind: pack.kind, importedAt, pack })
       result.packs++
     }
-    for (const ranger of backup.rangers) {
-      if (await database.rangers.get(ranger.id)) {
-        result.kept++
-        continue
-      }
-      await database.rangers.put(ranger)
-      result.rangers++
-    }
     const restore = async <K extends StateKey>(key: K) => {
       const value = backup.state[key] as StateValue[K] | undefined
       const empty = JSON.stringify(EMPTY[key]())
@@ -98,6 +91,17 @@ export async function restoreBackup(text: string, database: CompanionDb = db): P
       result.state.push(key)
     }
     for (const key of STATE_KEYS) await restore(key)
+    // Next to another campaign log, the rangers keep the XP they had with theirs.
+    const logXp = earnedXp(backup.state.campaign ?? emptyCampaign())
+    const sameLog = result.state.includes('campaign')
+    for (const ranger of backup.rangers) {
+      if (await database.rangers.get(ranger.id)) {
+        result.kept++
+        continue
+      }
+      await database.rangers.put(sameLog ? ranger : detachXp(ranger, logXp))
+      result.rangers++
+    }
     return result
   })
 }

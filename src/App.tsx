@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { earnedXp } from './engine/campaign.ts'
 import { followAliases } from './content/library.ts'
 import { CampaignPage } from './ui/CampaignPage.tsx'
 import { AppVersion, UpdateBanner } from './ui/AppVersion.tsx'
@@ -6,13 +7,14 @@ import { LibraryPage } from './ui/LibraryPage.tsx'
 import { ImportBanner } from './ui/PdfImport.tsx'
 import { RangersPage } from './ui/rangers/RangersPage.tsx'
 import { ScenarioPage } from './ui/ScenarioPage.tsx'
+import { settleXp } from './storage/rangers.ts'
 import { emptyCampaign, emptyEnemyPortraits, emptyQuickNotes, emptyScenario } from './storage/table.ts'
 import { PartyBar, PartyPage, WaitingForParty } from './ui/PartyPage.tsx'
 import { RulesPage } from './ui/RulesPage.tsx'
 import { useLibrary } from './ui/useLibrary.ts'
 import { useParty } from './ui/useParty.ts'
 import { usePdfImport } from './ui/usePdfImport.ts'
-import { useRangers } from './ui/useRangers.ts'
+import { useRangers, type RangersState } from './ui/useRangers.ts'
 import { useStoredState } from './ui/useStoredState.ts'
 
 type Tab = 'rangers' | 'scenario' | 'campaign' | 'rules' | 'party' | 'library'
@@ -25,11 +27,19 @@ const TABS: [Tab, string][] = [
   ['library', 'Content'],
 ]
 
+/** Rangers saved before they followed the campaign log start to, once both are here. */
+function useSettledXp(rangers: RangersState | undefined, logXp: number, ready: boolean) {
+  useEffect(() => {
+    if (!ready || !rangers) return
+    for (const r of rangers.rangers) if (r.otherXp === undefined) rangers.update(settleXp(r, logXp), r)
+  }, [rangers, logXp, ready])
+}
+
 export default function App() {
   const state = useLibrary()
   const pdf = usePdfImport(state)
   const saved = useRangers()
-  const [localCampaign, setLocalCampaign] = useStoredState('campaign', emptyCampaign)
+  const [localCampaign, setLocalCampaign, campaignLoading] = useStoredState('campaign', emptyCampaign)
   const [localScenario, setLocalScenario] = useStoredState('currentScenario', emptyScenario)
   const [notes, setNotes, notesLoading] = useStoredState('quickNotes', emptyQuickNotes)
   const [ownPortraits, setEnemyPortraits, portraitsLoading] = useStoredState('enemyPortraits', emptyEnemyPortraits)
@@ -53,6 +63,11 @@ export default function App() {
   const setCampaign: typeof setLocalCampaign = party ? (f) => party.session.setCampaign(f) : setLocalCampaign
   const setScenario: typeof setLocalScenario = party ? (f) => party.session.setScenario(f) : setLocalScenario
   const enemyPortraits = party ? party.portraits : ownPortraits
+
+  const localLogXp = earnedXp(localCampaign)
+  const logXp = earnedXp(campaign)
+  useSettledXp(saved, localLogXp, !saved.loading && !campaignLoading)
+  useSettledXp(party?.rangers, logXp, !!party?.state.joined)
 
   const [chosen, setTab] = useState<Tab>()
   // An invite opened while the app is running shows as well.
@@ -98,10 +113,12 @@ export default function App() {
             local={local}
             canShare={!!state.library.rules}
             onLeft={async (table) => {
+              // The campaign first: the returning rangers count its XP.
+              if (table) {
+                setLocalCampaign(() => table.campaign)
+                setLocalScenario(() => table.scenario)
+              }
               await saved.reload()
-              if (!table) return
-              setLocalCampaign(() => table.campaign)
-              setLocalScenario(() => table.scenario)
             }}
           />
         ) : !library ? (
@@ -116,11 +133,10 @@ export default function App() {
             scenario={scenario}
             setScenario={setScenario}
             setCampaign={setCampaign}
-            rangers={rangers}
             enemyPortraits={enemyPortraits}
           />
         ) : (
-          <RangersPage library={library} rangers={rangers} linked={!!party} />
+          <RangersPage library={library} rangers={rangers} logXp={logXp} linked={!!party} />
         )}
       </main>
       <footer>

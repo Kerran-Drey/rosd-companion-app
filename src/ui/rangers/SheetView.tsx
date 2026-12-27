@@ -19,7 +19,7 @@ function hasTraitRules(sheet: RangerSheet, lib: Library): boolean {
 }
 
 /** The ranger at the table: stats, health, conditions, skills, gear and notes. */
-export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: EditorProps) {
+export function SheetView({ record, sheet, lib, rules, logXp, setRecord, setBuild }: EditorProps) {
   const { stats, baseStats, damage } = sheet
   const play = record.play
   const health = stats.health - play.wounds
@@ -175,7 +175,7 @@ export function SheetView({ record, sheet, lib, rules, setRecord, setBuild }: Ed
       <section className="cs-sec cs-items">
         <h3 className="cs-band">Items</h3>
         <div className="cs-pad">
-          <GearEditor {...{ record, sheet, lib, rules, setRecord, setBuild }} atTable />
+          <GearEditor {...{ record, sheet, lib, rules, logXp, setRecord, setBuild }} atTable />
         </div>
       </section>
 

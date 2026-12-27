@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { buildHomebrewPack } from '../content/homebrew.ts'
 import { backupToJson, restoreBackup } from './backup.ts'
 import { CompanionDb, listPacks, listRangers, loadState, savePack, saveRanger, saveState } from './db.ts'
-import { newRanger } from './rangers.ts'
+import { newRanger, rangerXp } from './rangers.ts'
 import { emptyCampaign } from './table.ts'
 
 const campaign = { highestLevel: 2, currentXp: 40, scenarios: [{ title: 'First outing', xp: 40 }] }
@@ -40,6 +40,16 @@ describe('full backup', () => {
     expect(await restoreBackup(text, database)).toEqual({ packs: 0, rangers: 0, state: [], kept: 5 })
     expect((await listRangers(database))[0].campaignXp).toBe(99)
     expect((await loadState('campaign', database))?.currentXp).toBe(90)
+  })
+
+  it('keeps the XP of rangers restored next to another campaign log', async () => {
+    const from = await filled('backup-xp-from')
+    const [ranger] = await listRangers(from)
+    await saveRanger({ ...ranger, otherXp: 10 }, from)
+    const to = new CompanionDb('backup-xp-to')
+    await saveState('campaign', { ...campaign, currentXp: 0, scenarios: [] }, to)
+    await restoreBackup(await backupToJson(from), to)
+    expect(rangerXp((await listRangers(to))[0], 0)).toBe(90)
   })
 
   it('rejects other files and writes nothing from a damaged backup', async () => {

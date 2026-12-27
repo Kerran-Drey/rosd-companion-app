@@ -6,7 +6,7 @@ import { Room, type Peer } from '../../server/src/room.ts'
 import { emptyHomebrewPack, upsertEntry } from '../content/homebrew-edit.ts'
 import { contentPackSchema } from '../content/schema.ts'
 import { CompanionDb, listRangers, loadState, saveRanger } from '../storage/db.ts'
-import { newCompanion, newRanger } from '../storage/rangers.ts'
+import { newCompanion, newRanger, rangerXp } from '../storage/rangers.ts'
 import { emptyCampaign, emptyScenario } from '../storage/table.ts'
 import { partsOf } from './content.ts'
 import { deriveKeys, inviteLink, newSecret, seal, secretFrom, unseal } from './crypto.ts'
@@ -359,6 +359,15 @@ describe('a linked party', () => {
     await c.m.leave()
     await c.m.join(state(a.m).link)
     await until(() => !!get(c.m, 'Ann'))
+  })
+
+  it('lets a guest\'s ranger keep the XP from the party\'s log on leaving', async () => {
+    const { a, b, get } = await party()
+    b.m.session!.addRanger({ ...newRanger('Cy'), otherXp: 5 })
+    a.m.session!.setCampaign((c) => ({ ...c, scenarios: [{ title: 'One', xp: 100 }] }))
+    await until(() => !!get(b.m, 'Cy') && state(b.m).campaign.scenarios.length === 1)
+    await b.m.leave()
+    expect(rangerXp((await listRangers(b.db))[0], 0)).toBe(105)
   })
 
   it('returns your own rangers when you leave, and removes the shared content', async () => {
