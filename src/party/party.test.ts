@@ -215,7 +215,7 @@ describe('a linked party', () => {
     b.m.session!.updateRanger({ ...bo, campaignXp: 50 }, bo)
     const annB = get(b.m, 'Ann')
     b.m.session!.updateRanger({ ...annB, play: { ...annB.play, notes: 'Lost a boot' }, companions: annB.companions.map((c) => (c.name === 'Tib' ? { ...c, wounds: 2 } : c)) }, annB)
-    b.m.session!.setCampaign((c) => ({ ...c, scenarios: [{ title: 'One', xp: 10 }] }))
+    b.m.session!.setCampaign((c) => ({ ...c, scenarios: [{ title: 'One', xp: 10, color: 'amber' }] }))
 
     a.goOnline()
     b.goOnline()
@@ -224,7 +224,7 @@ describe('a linked party', () => {
     for (const m of [a.m, b.m]) {
       expect(get(m, 'Ann').play).toMatchObject({ wounds: 4, notes: 'Lost a boot' })
       expect(get(m, 'Ann').companions.map((c) => [c.name, c.wounds])).toEqual([['Tib', 2]])
-      expect(state(m).campaign.scenarios).toMatchObject([{ title: 'One', xp: 10 }])
+      expect(state(m).campaign.scenarios).toMatchObject([{ title: 'One', xp: 10, color: 'amber' }])
     }
   })
 

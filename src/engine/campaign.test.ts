@@ -68,6 +68,10 @@ describe('adding a scenario to the log', () => {
     ])
   })
 
+  it('keeps the colour picked for the row', () => {
+    expect(addScenarioToLog([{ title: 'One', xp: 0, color: 'amber' }], { title: 'x', xp: 5 })).toEqual([{ title: 'One', xp: 5, color: 'amber' }])
+  })
+
   it('uses a trailing blank row, or appends', () => {
     expect(addScenarioToLog([{ title: 'One', xp: 10 }, { title: '', xp: 0 }], { title: 'New', xp: 5 })).toEqual([
       { title: 'One', xp: 10 },
