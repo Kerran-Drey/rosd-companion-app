@@ -21,7 +21,7 @@ import {
 const STEPS = ['Background', 'Stats', 'Skills', 'Abilities', 'Traits', 'Limitations', 'Recruitment', 'Gear'] as const
 type Step = (typeof STEPS)[number]
 
-/** The guided creation steps, with the build point tracker always in view. */
+/** The guided creation steps, each ending in the build point tracker, which stays in view while scrolling. */
 export function Builder(props: EditorProps) {
   const [step, setStep] = useState<Step>('Background')
   // Without trait or limitation rules (such as the core book alone) those steps have nothing to pick.
@@ -29,6 +29,8 @@ export function Builder(props: EditorProps) {
   const steps = STEPS.filter((s) => (s !== 'Traits' || traits) && (s !== 'Limitations' || limitations))
   const i = steps.indexOf(step)
   const bp = props.sheet.buildPoints
+  const total = bp.budget + bp.limitationRefund
+  const left = total > 0 ? Math.max(0, (bp.remaining / total) * 100) : 0
   return (
     <div className="builder">
       <nav className="steps" aria-label="Creation steps">
@@ -57,6 +59,9 @@ export function Builder(props: EditorProps) {
         </button>
         <div className={bp.remaining < 0 ? 'bp over' : bp.remaining === 0 ? 'bp done' : 'bp'}>
           <strong>{fmt(bp.remaining)}</strong> of {fmt(bp.budget)} build points left
+          <div className="bar" aria-hidden="true">
+            <span style={{ width: `${left}%` }} />
+          </div>
           <div className="muted bp-detail">
             stats {fmt(bp.stats)} · skills {fmt(bp.skills)} · abilities {fmt(bp.abilities)} · traits {fmt(bp.traits)} · RP{' '}
             {fmt(bp.recruitment)}

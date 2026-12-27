@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { levelOptions, type LevelChoice } from '../../engine/ranger.ts'
+import { levelOptions, withoutLevel, type LevelChoice } from '../../engine/ranger.ts'
 import { IMPROVABLE_STATS, SKILL_KEYS, SKILL_LABELS, STAT_LABELS, type ImprovableStat } from '../../engine/types.ts'
 import { maxLevel } from '../../engine/xp.ts'
 import { Picker, Stepper, Warnings, type PickerEntry } from '../components.tsx'
 import { abilityTags, byName, toEntry, type EditorProps } from './shared.ts'
+
+const signed = (n: number) => (n >= 0 ? `+${n}` : String(n))
 
 const KIND_LABELS: Record<LevelChoice['kind'], string> = {
   skills: 'Skill points',
@@ -95,6 +97,7 @@ function LevelRow({
   reached,
   choice,
   onChange,
+  record,
   sheet,
   lib,
   rules,
@@ -102,6 +105,7 @@ function LevelRow({
   const { bonus, kinds } = levelOptions(level, rules)
   const c = choice ?? { kind: 'none' }
   const lv = rules.levelling
+  const before = withoutLevel(level, record.build, sheet)
   const taken = new Set(sheet.abilities.map((a) => a.id))
   const ownTraits = new Set(sheet.traits.map((t) => t.id))
   return (
@@ -129,6 +133,7 @@ function LevelRow({
             <Stepper
               key={k}
               label={SKILL_LABELS[k]}
+              hint={c.skills[k] ? `${signed(before.skills[k])} → ${signed(before.skills[k] + c.skills[k])}` : `now ${signed(before.skills[k])}`}
               value={c.skills[k] ?? 0}
               max={lv.maxSkillIncreasePerLevel}
               onChange={(v) => onChange({ kind: 'skills', skills: { ...c.skills, [k]: v } })}
@@ -140,7 +145,7 @@ function LevelRow({
         <select aria-label="Stat" value={c.stat} onChange={(e) => onChange({ kind: 'stats', stat: e.target.value as ImprovableStat })}>
           {IMPROVABLE_STATS.map((s) => (
             <option key={s} value={s}>
-              {STAT_LABELS[s]}
+              {STAT_LABELS[s]} {before.stats[s]} → {before.stats[s] + 1}
               {lv.statCaps[s] !== undefined ? ` (cap ${lv.statCaps[s]})` : ''}
             </option>
           ))}
