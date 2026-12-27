@@ -8,10 +8,12 @@ import {
   currentScenarioSchema,
   quickNotesSchema,
   enemyPortraitsSchema,
+  rangerOrderSchema,
   type CampaignState,
   type EnemyPortraits,
   type CurrentScenario,
   type QuickNotes,
+  type RangerOrder,
 } from './table.ts'
 
 /**
@@ -129,9 +131,16 @@ const STATE_SCHEMAS = {
   currentScenario: currentScenarioSchema,
   quickNotes: quickNotesSchema,
   enemyPortraits: enemyPortraitsSchema,
+  rangerOrder: rangerOrderSchema,
 }
 type StateKey = keyof typeof STATE_SCHEMAS
-export type StateValue = { campaign: CampaignState; currentScenario: CurrentScenario; quickNotes: QuickNotes; enemyPortraits: EnemyPortraits }
+export type StateValue = {
+  campaign: CampaignState
+  currentScenario: CurrentScenario
+  quickNotes: QuickNotes
+  enemyPortraits: EnemyPortraits
+  rangerOrder: RangerOrder
+}
 
 /** Read a stored state record, or undefined when missing or unreadable. */
 export async function loadState<K extends StateKey>(key: K, database: CompanionDb = db): Promise<StateValue[K] | undefined> {

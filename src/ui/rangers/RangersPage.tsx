@@ -5,6 +5,7 @@ import { syncRareTraits } from '../../engine/rare.ts'
 import { detachXp, newRanger, parseRangerJson, rangerToJson, rangerXp, type RangerRecord } from '../../storage/rangers.ts'
 import { ConfirmButton } from '../components.tsx'
 import { download } from '../util.ts'
+import { useDragOrder } from '../useDragOrder.ts'
 import type { LibraryState } from '../useLibrary.ts'
 import type { RangersState } from '../useRangers.ts'
 import { Builder } from './Builder.tsx'
@@ -28,11 +29,14 @@ const VIEWS: [View, string][] = [
 export function RangersPage({
   library,
   rangers,
+  onReorder,
   logXp,
   linked,
 }: {
   library: LibraryState
   rangers: RangersState
+  /** Called with the ranger ids in their new order. */
+  onReorder: (ids: string[]) => void
   /** XP from the campaign log, which every ranger gains. */
   logXp: number
   linked: boolean
@@ -40,6 +44,11 @@ export function RangersPage({
   const [openId, setOpenId] = useState<string>()
   const [openCompanion, setOpenCompanion] = useState<number>()
   const [message, setMessage] = useState<string>()
+  const [announcement, setAnnouncement] = useState('')
+  const order = useDragOrder(rangers.rangers.map((r) => r.id), onReorder, (id, place) => {
+    const r = rangers.rangers.find((x) => x.id === id)
+    setAnnouncement(`${r?.build.name || 'Unnamed ranger'} moved to place ${place} of ${rangers.rangers.length}.`)
+  })
   const lib = library.library
   const rules = lib.rules
 
@@ -113,11 +122,30 @@ export function RangersPage({
       ) : rangers.rangers.length === 0 ? (
         <p className="muted">No rangers yet. Start one with New ranger.</p>
       ) : (
-        <ul className="packs">
+        <ul className={order.dragging ? 'packs reordering' : 'packs'}>
           {rangers.rangers.map((r) => {
             const s = computeRanger(r.build, { players: r.players, campaignXp: rangerXp(r, logXp) }, lib, rules)
+            const item = order.item(r.id)
             return (
-              <li key={r.id} className="ranger-card themed" style={themeStyle(r.theme)}>
+              <li
+                key={r.id}
+                ref={item.ref}
+                className={`ranger-card themed${order.dragging === r.id ? ' dragged' : ''}`}
+                style={{ ...themeStyle(r.theme), ...item.style }}
+              >
+                {rangers.rangers.length > 1 && (
+                  <button
+                    type="button"
+                    className="drag-handle"
+                    aria-label={`Move ${r.build.name || 'unnamed ranger'}`}
+                    title="Drag to reorder, or use the up and down arrow keys"
+                    {...order.handle(r.id)}
+                  >
+                    <svg viewBox="0 0 12 20" width="12" height="20" fill="currentColor" aria-hidden>
+                      {[4, 10, 16].flatMap((y) => [3, 9].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.6" />))}
+                    </svg>
+                  </button>
+                )}
                 <button type="button" className="ranger-open" onClick={() => setOpenId(r.id)}>
                   <Portrait src={r.portrait} name={r.build.name} size={48} />
                   <span className="ranger-open-text">
@@ -140,6 +168,9 @@ export function RangersPage({
           })}
         </ul>
       )}
+      <p className="visually-hidden" role="status">
+        {announcement}
+      </p>
       {rangers.rangers.some((r) => r.companions.length > 0) && (
         <>
           <h3>Companions</h3>

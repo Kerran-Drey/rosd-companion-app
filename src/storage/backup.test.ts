@@ -52,6 +52,18 @@ describe('full backup', () => {
     expect(rangerXp((await listRangers(to))[0], 0)).toBe(90)
   })
 
+  it('brings the ranger order along, unless the device has its own', async () => {
+    const from = await filled('backup-order-from')
+    await saveState('rangerOrder', ['b', 'a'], from)
+    const text = await backupToJson(from)
+    const to = new CompanionDb('backup-order-to')
+    await restoreBackup(text, to)
+    expect(await loadState('rangerOrder', to)).toEqual(['b', 'a'])
+    await saveState('rangerOrder', ['a', 'b'], to)
+    await restoreBackup(text, to)
+    expect(await loadState('rangerOrder', to)).toEqual(['a', 'b'])
+  })
+
   it('rejects other files and writes nothing from a damaged backup', async () => {
     const to = new CompanionDb('backup-bad')
     await expect(restoreBackup('{"format":"rosd-companion/ranger@1"}', to)).rejects.toThrow('Not a full backup file.')
