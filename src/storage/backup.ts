@@ -9,9 +9,11 @@ import {
   emptyCampaign,
   emptyEnemyPortraits,
   emptyQuickNotes,
+  emptyRangerOrder,
   emptyScenario,
   enemyPortraitsSchema,
   quickNotesSchema,
+  rangerOrderSchema,
 } from './table.ts'
 
 /**
@@ -31,6 +33,7 @@ const backupSchema = z.object({
     currentScenario: currentScenarioSchema.optional(),
     quickNotes: quickNotesSchema.optional(),
     enemyPortraits: enemyPortraitsSchema.optional(),
+    rangerOrder: rangerOrderSchema.optional(),
   }),
 })
 
@@ -39,6 +42,7 @@ const EMPTY: { [K in keyof StateValue]: () => StateValue[K] } = {
   currentScenario: emptyScenario,
   quickNotes: emptyQuickNotes,
   enemyPortraits: emptyEnemyPortraits,
+  rangerOrder: emptyRangerOrder,
 }
 type StateKey = keyof StateValue
 const STATE_KEYS = Object.keys(EMPTY) as StateKey[]

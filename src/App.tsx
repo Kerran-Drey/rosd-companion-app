@@ -8,7 +8,8 @@ import { ImportBanner } from './ui/PdfImport.tsx'
 import { RangersPage } from './ui/rangers/RangersPage.tsx'
 import { ScenarioPage } from './ui/ScenarioPage.tsx'
 import { settleXp } from './storage/rangers.ts'
-import { emptyCampaign, emptyEnemyPortraits, emptyQuickNotes, emptyScenario } from './storage/table.ts'
+import { emptyCampaign, emptyEnemyPortraits, emptyQuickNotes, emptyRangerOrder, emptyScenario } from './storage/table.ts'
+import { inOrder, mergeOrder } from './ui/order.ts'
 import { PartyBar, PartyPage, WaitingForParty } from './ui/PartyPage.tsx'
 import { RulesPage } from './ui/RulesPage.tsx'
 import { useLibrary } from './ui/useLibrary.ts'
@@ -43,6 +44,8 @@ export default function App() {
   const [localScenario, setLocalScenario] = useStoredState('currentScenario', emptyScenario)
   const [notes, setNotes, notesLoading] = useStoredState('quickNotes', emptyQuickNotes)
   const [ownPortraits, setEnemyPortraits, portraitsLoading] = useStoredState('enemyPortraits', emptyEnemyPortraits)
+  // Kept on the device, in a linked party too: every player arranges their own list.
+  const [rangerOrder, setRangerOrder, orderLoading] = useStoredState('rangerOrder', emptyRangerOrder)
   const { manager, party, loaded, invite, setInvite } = useParty(state, { notes, portraits: ownPortraits, loading: notesLoading || portraitsLoading })
 
   // Rangers made before a book was imported can point at sheet entries that the book replaced.
@@ -56,7 +59,7 @@ export default function App() {
   const library = party ? party.library : state
   const source = party ? party.rangers : saved
   const aliases = library?.library.aliases ?? ownAliases
-  const rangers = useMemo(() => ({ ...source, rangers: followAliases(source.rangers, aliases) }), [source, aliases])
+  const rangers = useMemo(() => ({ ...source, rangers: inOrder(followAliases(source.rangers, aliases), rangerOrder) }), [source, aliases, rangerOrder])
   const savedScenario = party ? party.state.scenario : localScenario
   const scenario = useMemo(() => followAliases(savedScenario, aliases), [savedScenario, aliases])
   const campaign = party ? party.state.campaign : localCampaign
@@ -97,7 +100,7 @@ export default function App() {
         {tab !== 'library' && <ImportBanner pdf={pdf} onOpen={() => setTab('library')} />}
         {party && tab !== 'party' && <PartyBar party={party} onOpen={() => setTab('party')} />}
         {state.error && <p role="alert">Storage error: {state.error}</p>}
-        {state.loading || !loaded ? (
+        {state.loading || !loaded || orderLoading ? (
           <p>Loading…</p>
         ) : tab === 'library' ? (
           <LibraryPage state={state} pdf={pdf} enemyPortraits={ownPortraits} setEnemyPortraits={setEnemyPortraits} party={party && (party.state.sharesContent ? 'own' : 'other')} />
@@ -136,7 +139,13 @@ export default function App() {
             enemyPortraits={enemyPortraits}
           />
         ) : (
-          <RangersPage library={library} rangers={rangers} logXp={logXp} linked={!!party} />
+          <RangersPage
+            library={library}
+            rangers={rangers}
+            onReorder={(ids) => setRangerOrder((order) => mergeOrder(order, ids))}
+            logXp={logXp}
+            linked={!!party}
+          />
         )}
       </main>
       <footer>

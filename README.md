@@ -112,6 +112,10 @@ PDF" or a printer (`src/print`, `src/ui/print`).
 A ranger can be exported as a `.ranger.json` file. It holds only content ids
 and the player's choices, never book text.
 
+Rangers are put in order by dragging the handle on their card, or with the up
+and down arrow keys while the handle has focus. The order is kept on the device
+(`rangerOrder`), also in a linked party, so every player arranges their own list.
+
 ## Linked parties
 
 One player starts a party on the **Party** tab and sends the invite link to the

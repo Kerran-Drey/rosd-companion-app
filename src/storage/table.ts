@@ -49,3 +49,8 @@ export const emptyQuickNotes = (): QuickNotes => []
 export const enemyPortraitsSchema = z.record(z.string(), z.string())
 export type EnemyPortraits = z.infer<typeof enemyPortraitsSchema>
 export const emptyEnemyPortraits = (): EnemyPortraits => ({})
+
+/** Ranger ids in the order the player arranged them on this device. Empty until they first do. */
+export const rangerOrderSchema = z.array(z.string())
+export type RangerOrder = z.infer<typeof rangerOrderSchema>
+export const emptyRangerOrder = (): RangerOrder => []
