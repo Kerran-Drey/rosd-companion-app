@@ -8,6 +8,8 @@ export interface Scenario {
   notes?: string
   /** Added from the scenario page without XP, so the row isn't waiting to be filled in. */
   played?: true
+  /** The colour the player gave its row. */
+  color?: string
 }
 
 export interface CampaignInput {
@@ -97,6 +99,7 @@ export function addScenarioToLog(log: Scenario[], entry: Scenario): Scenario[] {
     xp: entry.xp,
     notes: [row.notes?.trim(), entry.notes?.trim()].filter(Boolean).join('\n') || undefined,
     ...played,
+    ...(row.color && { color: row.color }),
   }
   return out
 }

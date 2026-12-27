@@ -14,6 +14,8 @@ export const scenarioEntrySchema = z.object({
   notes: z.string().optional(),
   /** Added from the Scenario tab without XP, so later XP does not land in its row. */
   played: z.literal(true).optional(),
+  /** The id of a colour scheme (see ui/themes.ts), when the player picked one. */
+  color: z.string().optional(),
   uid,
 })
 

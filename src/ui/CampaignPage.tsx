@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { computeCampaign } from '../engine/campaign.ts'
 import type { CampaignState } from '../storage/table.ts'
+import { ThemePicker } from './rangers/ThemePicker.tsx'
+import { DEFAULT_THEME, themeById } from './themes.ts'
 import type { LibraryState } from './useLibrary.ts'
 
 type Entry = CampaignState['scenarios'][number]
@@ -20,6 +22,7 @@ export function CampaignPage({
   linked: boolean
 }) {
   const [openNotes, setOpenNotes] = useState<number>()
+  const [openColors, setOpenColors] = useState<number>()
   const rules = state.library.rules
 
   if (!rules) {
@@ -89,7 +92,7 @@ export function CampaignPage({
       <p className="muted">Every ranger gains the XP listed here and levels up from their own starting level.</p>
       <ol className="scenario-log">
         {rows.map((s, i) => (
-          <li key={i} className={i < filled ? 'log-entry' : 'log-entry log-new'}>
+          <li key={i} className={i < filled ? 'log-entry' : 'log-entry log-new'} style={{ '--log-band': themeById(s.color).light.accent } as CSSProperties}>
             <div className="log-head">
               <span className="log-number">{i + 1}</span>
               <input aria-label={`Scenario ${i + 1} title`} placeholder="Title" value={s.title} onChange={(e) => update(i, { title: e.target.value })} />
@@ -106,16 +109,31 @@ export function CampaignPage({
             </div>
             <div className="log-body">
               <div className="row">
-                <button
-                  type="button"
-                  className="link"
-                  aria-expanded={openNotes === i || !!s.notes}
-                  onClick={() => setOpenNotes(openNotes === i ? undefined : i)}
-                >
-                  {s.notes ? 'Notes' : 'Add notes'}
-                </button>
+                <div className="log-actions">
+                  <button
+                    type="button"
+                    className="link"
+                    aria-expanded={openNotes === i || !!s.notes}
+                    onClick={() => setOpenNotes(openNotes === i ? undefined : i)}
+                  >
+                    {s.notes ? 'Notes' : 'Add notes'}
+                  </button>
+                  {i < filled && (
+                    <button type="button" className="log-color" aria-expanded={openColors === i} onClick={() => setOpenColors(openColors === i ? undefined : i)}>
+                      <span className="log-dot" aria-hidden />
+                      Colour
+                    </button>
+                  )}
+                </div>
                 {i < filled && <span className="muted">total {result.runningTotals[i]}</span>}
               </div>
+              {i < filled && openColors === i && (
+                <ThemePicker
+                  legend={`Colour of scenario ${i + 1}`}
+                  value={s.color}
+                  onChange={(id) => update(i, { color: id === DEFAULT_THEME.id ? undefined : id })}
+                />
+              )}
               {(openNotes === i || !!s.notes) && (
                 <textarea
                   aria-label={`Scenario ${i + 1} notes`}
