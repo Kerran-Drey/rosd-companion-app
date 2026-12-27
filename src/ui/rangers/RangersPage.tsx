@@ -13,6 +13,8 @@ import { LevelsView } from './LevelsView.tsx'
 import { SheetActions, SheetView } from './SheetView.tsx'
 import type { EditorProps } from './shared.ts'
 import { Portrait } from '../Portrait.tsx'
+import { PrintButton } from '../print/PrintButton.tsx'
+import { AllPages } from '../print/SheetPages.tsx'
 import { themeStyle } from '../themes.ts'
 
 type View = 'sheet' | 'build' | 'levels' | 'companions'
@@ -176,6 +178,13 @@ export function RangersPage({
         </>
       )}
       <p className="muted">{linked ? 'These rangers belong to the linked party, and every member can change them.' : 'Rangers are saved on this device.'} A ranger file holds only ids and your choices, so it is safe to share.</p>
+      {rangers.rangers.length > 0 && (
+        <PrintButton
+          label="Print all Sheets"
+          title="All sheets and cards"
+          render={() => <AllPages rangers={rangers.rangers} {...{ lib, rules, logXp }} />}
+        />
+      )}
     </section>
   )
 }

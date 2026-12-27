@@ -1,22 +1,12 @@
-import type { Library } from '../../content/library.ts'
-import { POISON_NOTE, formatWithDamage, type RangerSheet } from '../../engine/ranger.ts'
+import { POISON_NOTE, formatWithDamage } from '../../engine/ranger.ts'
 import { SKILL_KEYS, SKILL_LABELS, STAT_KEYS, STAT_LABELS, type StatKey } from '../../engine/types.ts'
 import { Entry, Picker, Stepper, Toggle, Warnings } from '../components.tsx'
 import { fmt } from '../util.ts'
 import { IdField, SheetTop } from '../SheetTop.tsx'
 import { GearEditor } from './Gear.tsx'
-import { rangerCards } from '../../print/cards.ts'
-import { CardPages } from '../print/CardPages.tsx'
 import { PrintButton } from '../print/PrintButton.tsx'
-import { PrintRangerSheet } from '../print/PrintSheets.tsx'
-import { themeStyle } from '../themes.ts'
-import { byName, generalTraitRules, printItemTags, rangerAbilityRows, toEntry, type EditorProps } from './shared.ts'
-
-/** Without trait or limitation rules loaded (such as the core book alone) the section has nothing to show. */
-function hasTraitRules(sheet: RangerSheet, lib: Library): boolean {
-  const rulesFor = generalTraitRules(lib)
-  return rulesFor.traits || rulesFor.limitations || sheet.traits.length + sheet.limitations.length > 0
-}
+import { RangerPages } from '../print/SheetPages.tsx'
+import { byName, hasTraitRules, rangerAbilityRows, toEntry, type EditorProps } from './shared.ts'
 
 /** The ranger at the table: stats, health, conditions, skills, gear and notes. */
 export function SheetView({ record, sheet, lib, rules, logXp, setRecord, setBuild }: EditorProps) {
@@ -200,19 +190,9 @@ export function SheetView({ record, sheet, lib, rules, logXp, setRecord, setBuil
 
 /** Below the sheet: print it with its cards. */
 export function SheetActions({ record, sheet, lib }: Pick<EditorProps, 'record' | 'sheet' | 'lib'>) {
-  const showTraits = hasTraitRules(sheet, lib)
   return (
     <div className="sheet-actions">
-      <PrintButton
-        title={`${record.build.name || 'Ranger'} sheet and cards`}
-        style={themeStyle(record.theme)}
-        render={() => (
-          <>
-            <PrintRangerSheet {...{ record, sheet, lib, showTraits }} />
-            <CardPages cards={rangerCards(sheet, record.build, printItemTags)} />
-          </>
-        )}
-      />
+      <PrintButton title={`${record.build.name || 'Ranger'} sheet and cards`} render={() => <RangerPages {...{ record, sheet, lib }} />} />
     </div>
   )
 }

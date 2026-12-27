@@ -86,6 +86,12 @@ export function generalTraitRules(lib: Library): { traits: boolean; limitations:
   }
 }
 
+/** Without trait or limitation rules loaded (such as the core book alone) a ranger's section has nothing to show. */
+export function hasTraitRules(sheet: RangerSheet, lib: Library): boolean {
+  const rulesFor = generalTraitRules(lib)
+  return rulesFor.traits || rulesFor.limitations || sheet.traits.length + sheet.limitations.length > 0
+}
+
 /** A progression reward in the app's own words, built from the rules table's numbers. */
 export function rewardLabel(row: CompanionProgressionRow): string {
   const plus = `+${fmt(row.amount)}`

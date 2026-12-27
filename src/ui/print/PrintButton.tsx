@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import './print.css'
 
@@ -11,15 +11,12 @@ const FONTS = ["400 8pt 'Merriweather'", "italic 400 8pt 'Merriweather'", "700 8
 export function PrintButton({
   label = 'Print to PDF',
   title,
-  style,
   disabled,
   render,
 }: {
   label?: string
   /** Suggested file name. */
   title: string
-  /** Theme variables for the pages. */
-  style?: CSSProperties
   disabled?: boolean
   render: () => ReactNode
 }) {
@@ -31,7 +28,7 @@ export function PrintButton({
       </button>
       {printing &&
         createPortal(
-          <PrintJob title={title} style={style} onDone={() => setPrinting(false)}>
+          <PrintJob title={title} onDone={() => setPrinting(false)}>
             {render()}
           </PrintJob>,
           document.body,
@@ -40,7 +37,7 @@ export function PrintButton({
   )
 }
 
-function PrintJob({ title, style, onDone, children }: { title: string; style?: CSSProperties; onDone: () => void; children: ReactNode }) {
+function PrintJob({ title, onDone, children }: { title: string; onDone: () => void; children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null)
   const [fontsReady, setFontsReady] = useState(false)
   const done = useRef(onDone)
@@ -83,7 +80,7 @@ function PrintJob({ title, style, onDone, children }: { title: string; style?: C
   }, [fontsReady, title])
 
   return (
-    <div ref={root} className="print-root" style={style} aria-hidden="true">
+    <div ref={root} className="print-root" aria-hidden="true">
       {/* Only while printing: pages bring their own margins, which also keeps the browser's header and footer off. */}
       <style>{'@page { margin: 0 }'}</style>
       {fontsReady && children}
