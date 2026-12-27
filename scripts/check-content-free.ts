@@ -35,7 +35,6 @@ for (const t of TABLES) {
     if (e.description) allowedText.push(e.description)
   }
 }
-for (const c of homebrew.classes) for (const f of [...c.traits, ...c.limitations]) if (f.description) allowedText.push(f.description)
 allowedText.sort((a, b) => b.length - a.length)
 
 const needles = new Set<string>()
