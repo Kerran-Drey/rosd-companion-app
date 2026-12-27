@@ -3,27 +3,29 @@
 An unofficial, free, offline companion app for *Rangers of Shadow Deep*: ranger
 sheets, levelling, companions and campaign tracking at the table.
 
-**The app ships no book content.** No names, rules text, stat lines or tables
-from the books are in this repository or in the build. Each player supplies
-their own, by pointing the app at their own rulebook PDFs or by importing the
-Database tab of their character sheet. Everything they import stays on their
-device, unless they start a linked party and share it with their players.
+**The app ships no book content.** You need pdf copies of the Rangers of Shadow
+Deep Deluxe Edition, as well as A Gathering of Heroes if you want to play with
+the extended rules. No names, rules text, stat lines or tables from the books
+are shared in this repository or in the build. You add content to the app by
+adding your pdf's on the "Content" tab (see more information below).
 
-The one exception is the author's own homebrew, which ships built in: the
-Throwing Knife Belt and Scroll Bag items, and a plain Scroll.
 
-## Status
+## App Guide
 
-| Phase | What | State |
-| --- | --- | --- |
-| 1 | Rules engine ported from the sheet, with tests | done |
-| 2 | Personal content pack from the sheet's Database tab | done |
-| 3 | Ranger builder and playable sheet | done |
-| 4 | Campaign, encounters, linked party sessions | done; linked parties need the sync server (see below) |
-| 5 | PDF importer | Deluxe Edition and A Gathering of Heroes |
-| 6 | Publish | planned |
+## Getting Started
+In **Content**, choose a PDF under *Import a rulebook*: the Deluxe Edition
+first, then A Gathering of Heroes. The PDF is read on the device (with pdf.js,
+which also works offline), never uploaded and not kept. A review screen shows
+what was found, asks for anything the book does not print, and lists the
+numbers that change. Nothing is saved before that; until then the import stays
+open while you look at other tabs. You can also set the appearance of the app
+(light and dark theme, colours) on the content tab.
 
-## Rangers
+The footer shows the app's version and checks for a newer one. If something is
+missing after an import, **Content > Copy app details** gives the version and
+the number of entries per import, without any book content.
+
+### Rangers & Companions
 
 The **Rangers** tab keeps any number of rangers on the device:
 
@@ -46,33 +48,10 @@ and spells as they use them, and add portraits for rangers and companions
 with a class) are never offered to other rangers; a pack can also mark a
 trait with `classOnly`.
 
-The **Content** tab's Appearance view sets the light or dark theme and the page
-background for the device (`src/ui/appearance.ts`, colours in `src/index.css`).
-
 Each ranger can have its own colour scheme (Build, step 1). Poisoned and
 diseased are separate conditions: poison shows a reminder that the figure gets
 one action per activation, and disease applies the stat effect from the rules
 tables (`conditions.diseased`, or the older combined `poisonedOrDiseased`).
-
-The **Rules** tab shows the rules sections and reference tables of an imported
-rulebook PDF, and quick rules reminders. The app ships none. Reminders come
-from optional `Quick Rule Section`, `Quick Rule` and `Quick Rule Text` columns
-in the Database tab, or the player types them in and can export them as a pack.
-Players can also export the sheet's GM tab as CSV (File › Download ›
-Comma-separated values) and import it in the Content tab: the boxes under the
-`Quick References` heading become one quick rule each, tables kept as tables
-(`src/content/gm-import.ts`).
-
-The **Content** tab has a **Homebrew** editor. It has forms for items,
-abilities and spells, traits, limitations, injuries, companions, enemies and
-whole classes, with the same fields as pack entries. Entries go into a
-separate `personal:homebrew` pack on the device, which loads alongside the
-book pack and can be exported as `my-homebrew.pack.json` to share with a
-group. For rule effects, "Works like" copies the hooks of an existing entry
-from the player's library, so the code needs no book names. The editor also
-lists every imported entry. Changing one saves a copy with the same id in
-`personal:homebrew`, which stands in for the imported one: the import stays as
-it was, the change can be undone, and importing the file again keeps it.
 
 Companions track progression points. When the rules tables have a
 `companionProgression` list (rows of `points`, `reward` and `amount`, where the
@@ -87,11 +66,30 @@ tab lists every companion across all rangers. Each companion card has traits
 abilities and spells with tick boxes (from the listing, progression, or added
 by the player), and gear with use counters for limited items.
 
-Portraits: a ranger's portrait is picked in Build › Background and shows on
-the sheet only when there is one. Companions get theirs on their card. Enemy
-types can be given a picture under Content › Enemy portraits (kept on the
-device, keyed by the enemy's name hash); the Scenario tab shows it next to
-the enemy when it has one.
+### Rules Compendium
+The **Rules** tab shows the rules sections and reference tables of an imported
+rulebook PDF, and quick rules reminders. The app ships none. Reminders come
+from optional `Quick Rule Section`, `Quick Rule` and `Quick Rule Text` columns
+in the Database tab, or the player types them in and can export them as a pack.
+Players can also export the sheet's GM tab as CSV (File › Download ›
+Comma-separated values) and import it in the Content tab: the boxes under the
+`Quick References` heading become one quick rule each, tables kept as tables
+(`src/content/gm-import.ts`).
+
+### Adding your Homebrew
+
+The **Content** tab also has a **Homebrew** editor. It has forms for items,
+abilities and spells, traits, limitations, injuries, companions, enemies and
+whole classes, with the same fields as pack entries. Entries go into a
+separate `personal:homebrew` pack on the device, which loads alongside the
+book pack and can be exported as `my-homebrew.pack.json` to share with a
+group. For rule effects, "Works like" copies the hooks of an existing entry
+from the player's library, so the code needs no book names. The editor also
+lists every imported entry. Changing one saves a copy with the same id in
+`personal:homebrew`, which stands in for the imported one: the import stays as
+it was, the change can be undone, and importing the file again keeps it.
+
+### Scenarios & Campaign Log
 
 The **Scenario** tab holds the scenario being played: the enemies on the
 table with their stat lines and defeat counters, other XP, and notes. One
@@ -99,6 +97,8 @@ button adds the total to the next empty row of the campaign log, and another
 clears the scenario. The **Campaign** log keeps notes for each scenario and is
 saved on the device. Every ranger gains the XP in the log, and changing or
 removing a row changes their XP with it.
+
+## Printing your materials
 
 **Print to PDF** on the ranger sheet and on each companion prints the sheet in
 its wide layout, with boxes to tick, followed by cut-out cards (63 × 88 mm,
@@ -141,7 +141,11 @@ books.
 The code is in `src/party`: `doc.ts` (records in a Yjs document), `session.ts`
 (syncing), `content.ts` (handing over content), `crypto.ts` and `manager.ts`.
 
-### The sync server
+
+
+# Technical Information
+
+## The sync server
 
 `server/` is a Cloudflare Worker with one SQLite-backed Durable Object per
 party, which fits the free plan. It keeps an encrypted log of changes that members
@@ -195,18 +199,7 @@ npm run build      # production build in dist/
   only the SHA-256 of each name; the hook attaches when an imported entry's
   name hashes to it.
 
-### Importing a rulebook PDF
-
-In **Content**, choose a PDF under *Import a rulebook*: the Deluxe Edition
-first, then A Gathering of Heroes. The PDF is read on the device (with pdf.js,
-which also works offline), never uploaded and not kept. A review screen shows
-what was found, asks for anything the book does not print, and lists the
-numbers that change. Nothing is saved before that; until then the import stays
-open while you look at other tabs.
-
-The footer shows the app's version and checks for a newer one. If something is
-missing after an import, **Content > Copy app details** gives the version and
-the number of entries per import, without any book content.
+## PDF Importing
 
 The code is in `src/pdf`:
 
@@ -234,22 +227,6 @@ counts, the review screen says so. On the command line:
 npm run pack:pdf -- core.pdf heroes.pdf   # writes core.pack.json, heroes.pack.json
 ```
 
-### Importing your sheet
-
-1. In Google Sheets, open the **Database** tab and choose
-   *File > Download > Comma-separated values (current sheet)*.
-2. In the app, open **Content** and import that CSV.
-3. Import your rules tables JSON (same button as packs).
-
-Or build a pack file on the command line:
-
-```sh
-npm run pack:build -- database.csv rules.json my.pack.json
-```
-
-Never commit these files: `.gitignore` already excludes `*.csv`,
-`*.pack.json` and `fixtures/private/`.
-
 ## The engine
 
 `src/engine` is pure TypeScript with no UI code:
@@ -260,51 +237,6 @@ Never commit these files: `.gitignore` already excludes `*.csv`,
 - `ranger.ts`: the whole ranger sheet (build points, stats, skills, gear, injuries, conditions, levelling, RP, slots)
 - `campaign.ts`: party XP from the scenario log, and encounter XP
 - `companion.ts`: companion stat lines with injuries and conditions
-
-### Fixed from the sheet
-
-- The level threshold table disagreed with the XP cost formula from level 26
-  (it used the next band's cost for levels 26 to 30). Both now come from one
-  set of bands.
-- Levelling is no longer capped at 20; it runs as far as the rules bands go.
-- Limitations can be bought off at any level (the sheet's helper only saw levels 1 to 4).
-- Total RP adds the full Leadership skill (class, level-ups and traits), as the rulebook says.
-- Parties of 5 or more use the 4-player row with a warning, instead of 0 RP.
-- Trait item-slot modifiers count (the sheet only looked them up for items).
-- A throwing knife master's knives take ceil(n / 2) slots, and a scrollmaster's
-  scrolls ceil(n / 3) slots, matching the rules the sheet described.
-- Several companions per ranger.
-
-## Tests
-
-`npm test` runs the unit tests, which use made-up rules numbers and invented
-names on purpose.
-
-`tests/private` reproduces real ranger sheets against the real rules. Its
-fixtures contain book content, so they live in `fixtures/private/`, which git
-ignores. To run them, put there:
-
-- `personal.pack.json` (from `npm run pack:build` with your Database tab and rules tables)
-- one or more `*.ranger.json` files describing a ranger and the values the sheet shows
-
-- `core.pdf` and `heroes.pdf`, your own rulebooks, to test the PDF importer
-
-Without them the private tests are skipped.
-
-### Publishing gate
-
-After a build, check that no book content slipped in:
-
-```sh
-npm run check:content-free -- fixtures/private/personal.pack.json dist src tests scripts
-```
-
-Run it with the packs from `npm run pack:pdf` as well.
-
-## Legal
-
-Unofficial fan-made tool, not affiliated with or endorsed by the author or
-publisher of *Rangers of Shadow Deep*.
 
 ## Hosting on GitHub Pages
 
