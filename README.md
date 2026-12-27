@@ -1,4 +1,4 @@
-# Rangers of Shadow Deep Companion
+# Rangers of Shadow Deep Companion App
 
 An unofficial, free, offline companion app for *Rangers of Shadow Deep*: ranger
 sheets, levelling, companions and campaign tracking at the table.
@@ -43,6 +43,9 @@ and spells as they use them, and add portraits for rangers and companions
 (shrunk and kept on the device). Class-only traits (free traits that come
 with a class) are never offered to other rangers; a pack can also mark a
 trait with `classOnly`.
+
+The **Content** tab's Appearance view sets the light or dark theme and the page
+background for the device (`src/ui/appearance.ts`, colours in `src/index.css`).
 
 Each ranger can have its own colour scheme (Build, step 1). Poisoned and
 diseased are separate conditions: poison shows a reminder that the figure gets

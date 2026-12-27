@@ -1,27 +1,37 @@
 :root {
   --ink: #1d221f;
   --muted: #5c625d;
-  --paper: #f4efe3;
-  --card: #fffdf7;
-  --line: #d9d0bb;
+  --paper: var(--app-paper);
   --accent: #2f5d46;
   --danger: #9b2c1f;
+  color-scheme: light;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
   color: var(--ink);
   background: var(--paper);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ink: #ece6d6;
-    --muted: #a9a594;
-    --paper: #161a17;
-    --card: #1f2420;
-    --line: #3a4038;
-    --accent: #8fc4a6;
-    --danger: #f0907f;
-  }
+:root[data-mode='dark'] {
+  --ink: #ece6d6;
+  --muted: #a9a594;
+  --accent: #8fc4a6;
+  --danger: #f0907f;
+  color-scheme: dark;
 }
+
+/*
+ * Backgrounds, on <html> for the app and on each swatch for its preview (see ui/appearance.ts).
+ * --app-paper is the page; --paper starts out the same, and a ranger's colour scheme can tint it.
+ */
+:root, [data-background='parchment'] { --app-paper: #f4efe3; --card: #fffdf7; --line: #d9d0bb; }
+[data-background='stone'] { --app-paper: #e6e7e8; --card: #fafafa; --line: #c6c9cc; }
+[data-background='moss'] { --app-paper: #e0e9da; --card: #f9fcf6; --line: #bfccb6; }
+[data-background='mist'] { --app-paper: #dde7f0; --card: #f8fbfd; --line: #b9c8d6; }
+[data-background='heather'] { --app-paper: #eae1ee; --card: #fdfafe; --line: #cfc0d6; }
+[data-mode='dark'], [data-mode='dark'] [data-background='parchment'] { --app-paper: #161a17; --card: #1f2420; --line: #3a4038; }
+[data-mode='dark'][data-background='stone'], [data-mode='dark'] [data-background='stone'] { --app-paper: #1b1c1e; --card: #27292b; --line: #43474a; }
+[data-mode='dark'][data-background='moss'], [data-mode='dark'] [data-background='moss'] { --app-paper: #14210f; --card: #1e2d18; --line: #3b4d33; }
+[data-mode='dark'][data-background='mist'], [data-mode='dark'] [data-background='mist'] { --app-paper: #111c29; --card: #1a2838; --line: #354a60; }
+[data-mode='dark'][data-background='heather'], [data-mode='dark'] [data-background='heather'] { --app-paper: #20162a; --card: #2c2038; --line: #4d3c5c; }
 * { box-sizing: border-box; }
 body { margin: 0; }
 .app { max-width: 960px; margin: 0 auto; padding: 0 16px 32px; }
@@ -230,9 +240,7 @@ input.used { flex: none; }
 
 /* --- Ranger colour schemes ------------------------------------------------- */
 .themed { --accent: var(--theme-accent-light); --paper: var(--theme-tint-light); background: var(--paper); }
-@media (prefers-color-scheme: dark) {
-  .themed { --accent: var(--theme-accent-dark); --paper: var(--theme-tint-dark); }
-}
+[data-mode='dark'] .themed { --accent: var(--theme-accent-dark); --paper: var(--theme-tint-dark); }
 .editor.themed { margin: 0 -16px; padding: 0 16px 16px; border-top: 4px solid var(--accent); }
 @media (max-width: 480px) { .editor.themed { margin: 0 -10px; padding: 0 10px 16px; } }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -240,6 +248,8 @@ input.used { flex: none; }
 .swatch span:first-child { width: 40px; height: 40px; border-radius: 50%; border: 3px solid var(--card); box-shadow: 0 0 0 1px var(--line); }
 .swatch[aria-pressed='true'] { color: var(--ink); font-weight: 600; background: none; }
 .swatch[aria-pressed='true'] span:first-child { box-shadow: 0 0 0 3px var(--ink); }
+.swatch-page { background: var(--app-paper); }
+.content-views { flex-wrap: wrap; }
 .ranger-card { border-left: 5px solid var(--accent) !important; }
 .note { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: var(--card); border: 1px solid var(--danger); color: var(--danger); font-weight: 600; }
 fieldset.plain { border: 0; padding: 0; margin: 0; } fieldset.plain legend { padding: 0; margin-bottom: 6px; }

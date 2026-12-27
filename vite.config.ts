@@ -29,7 +29,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icon.svg'],
       manifest: {
-        name: 'Rangers of Shadow Deep Companion',
+        name: 'Rangers of Shadow Deep Companion App',
         short_name: 'RoSD Companion',
         description: 'Offline ranger sheets and campaign tracking. Content comes from your own books.',
         theme_color: '#1f2a24',

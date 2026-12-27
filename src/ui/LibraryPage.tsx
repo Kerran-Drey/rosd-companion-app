@@ -8,6 +8,7 @@ import type { EnemyPortraits } from '../storage/table.ts'
 import { EnemyPortraitsView } from './EnemyPortraitsView.tsx'
 import { HomebrewEditor } from './homebrew/HomebrewEditor.tsx'
 import { APP_VERSION } from './AppVersion.tsx'
+import { AppearanceView } from './AppearanceView.tsx'
 import { BackupView } from './BackupView.tsx'
 import { counts, TABLE_LABELS } from './labels.ts'
 import { ImportBanner, PdfImport } from './PdfImport.tsx'
@@ -40,7 +41,7 @@ export function LibraryPage({
   const [report, setReport] = useState<ImportReport>()
   const [message, setMessage] = useState<string>()
   const [busy, setBusy] = useState(false)
-  const [view, setView] = useState<'library' | 'homebrew' | 'portraits'>('library')
+  const [view, setView] = useState<'library' | 'homebrew' | 'portraits' | 'appearance'>('library')
 
   async function onCsv(file: File) {
     setBusy(true)
@@ -97,7 +98,7 @@ export function LibraryPage({
           : 'Your linked party plays with another player\'s content. What you import here stays on this device and is used again when you leave the party.'}
       </p>
     )}
-    <nav className="steps" aria-label="Content views">
+    <nav className="steps content-views" aria-label="Content views">
       <button type="button" aria-pressed={view === 'library'} onClick={() => setView('library')}>
         Library
       </button>
@@ -106,6 +107,9 @@ export function LibraryPage({
       </button>
       <button type="button" aria-pressed={view === 'portraits'} onClick={() => setView('portraits')}>
         Enemy portraits
+      </button>
+      <button type="button" aria-pressed={view === 'appearance'} onClick={() => setView('appearance')}>
+        Appearance
       </button>
     </nav>
     </>
@@ -116,6 +120,14 @@ export function LibraryPage({
         {viewNav}
         <ImportBanner pdf={pdf} onOpen={() => setView('library')} />
         <EnemyPortraitsView state={state} portraits={enemyPortraits} setPortraits={setEnemyPortraits} />
+      </section>
+    )
+  if (view === 'appearance')
+    return (
+      <section>
+        {viewNav}
+        <ImportBanner pdf={pdf} onOpen={() => setView('library')} />
+        <AppearanceView />
       </section>
     )
   if (view === 'homebrew')
