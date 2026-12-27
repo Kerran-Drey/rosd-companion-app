@@ -191,7 +191,12 @@ textarea { resize: vertical; }
 .levels { list-style: none; padding: 0; display: grid; gap: 8px; }
 .level { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: grid; gap: 8px; }
 .level.ahead { opacity: 0.7; border-style: dashed; }
-.level-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.level-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; width: 100%; min-height: 44px; margin: -8px 0; border: 0; background: none; padding: 0; text-align: left; }
+.level-head::after { content: '▸'; margin-left: auto; padding: 0 4px; color: var(--muted); font-size: 1.2em; }
+.level-head[aria-expanded='true']::after { content: '▾'; }
+.level-body { display: grid; gap: 8px; }
+.level-body[hidden] { display: none; }
+.level-summary { margin: 0; }
 .companion summary { font-weight: 600; }
 .companion > .stats { margin-top: 12px; }
 
