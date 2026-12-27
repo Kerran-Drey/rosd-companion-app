@@ -36,6 +36,7 @@ The **Rangers** tab keeps any number of rangers on the device:
 - **Levels**: the ranger's XP and the level-up log, one choice per level with
   its bonus and alternatives. XP is the starting level's, plus everything in
   the campaign log, plus the ranger's own (`rangerXp` in `src/storage/rangers.ts`).
+  Each level collapses to a line with its choice, remembered on the device.
 - **Companions**: any number of companions, their stat lines with injuries,
   conditions and progression, and the RP budget and companion limit.
 
