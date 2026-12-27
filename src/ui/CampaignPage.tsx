@@ -89,40 +89,43 @@ export function CampaignPage({
       <p className="muted">Every ranger gains the XP listed here and levels up from their own starting level.</p>
       <ol className="scenario-log">
         {rows.map((s, i) => (
-          <li key={i} className="card">
-            <div className="scenario-row">
-              <span className="muted">{i + 1}</span>
+          <li key={i} className={i < filled ? 'log-entry' : 'log-entry log-new'}>
+            <div className="log-head">
+              <span className="log-number">{i + 1}</span>
               <input aria-label={`Scenario ${i + 1} title`} placeholder="Title" value={s.title} onChange={(e) => update(i, { title: e.target.value })} />
               <input
                 aria-label={`Scenario ${i + 1} XP`}
                 className="xp-input"
                 type="number"
                 inputMode="numeric"
-                placeholder="XP"
+                placeholder="0"
                 value={s.xp || ''}
                 onChange={(e) => update(i, { xp: Number(e.target.value) || 0 })}
               />
+              <span aria-hidden="true">XP</span>
             </div>
-            <div className="row">
-              <button
-                type="button"
-                className="link"
-                aria-expanded={openNotes === i || !!s.notes}
-                onClick={() => setOpenNotes(openNotes === i ? undefined : i)}
-              >
-                {s.notes ? 'Notes' : 'Add notes'}
-              </button>
-              {i < filled && <span className="muted">total {result.runningTotals[i]}</span>}
+            <div className="log-body">
+              <div className="row">
+                <button
+                  type="button"
+                  className="link"
+                  aria-expanded={openNotes === i || !!s.notes}
+                  onClick={() => setOpenNotes(openNotes === i ? undefined : i)}
+                >
+                  {s.notes ? 'Notes' : 'Add notes'}
+                </button>
+                {i < filled && <span className="muted">total {result.runningTotals[i]}</span>}
+              </div>
+              {(openNotes === i || !!s.notes) && (
+                <textarea
+                  aria-label={`Scenario ${i + 1} notes`}
+                  rows={3}
+                  placeholder="What happened, who was injured, loot found…"
+                  value={s.notes ?? ''}
+                  onChange={(e) => update(i, { notes: e.target.value })}
+                />
+              )}
             </div>
-            {(openNotes === i || !!s.notes) && (
-              <textarea
-                aria-label={`Scenario ${i + 1} notes`}
-                rows={3}
-                placeholder="What happened, who was injured, loot found…"
-                value={s.notes ?? ''}
-                onChange={(e) => update(i, { notes: e.target.value })}
-              />
-            )}
           </li>
         ))}
       </ol>
