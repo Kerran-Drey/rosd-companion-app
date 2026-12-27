@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { HOMEBREW_EDIT_PACK_ID, emptyHomebrewPack, newEntryId, removeEntry, upsertEntry } from '../../content/homebrew-edit.ts'
-import type { Library } from '../../content/library.ts'
+import { HOMEBREW_EDIT_PACK_ID, editableEntries, emptyHomebrewPack, featureEntry, newEntryId, removeEntry, toggleFeature, upsertEntry, type EditableEntry } from '../../content/homebrew-edit.ts'
+import type { Library, TableIndex } from '../../content/library.ts'
 import { packToJson } from '../../content/pack-file.ts'
 import type {
   Ability,
@@ -70,7 +70,6 @@ function blank(table: TableName): ContentPack[TableName][number] {
   }
 }
 
-/** Forms for the player's own homebrew, saved as one pack on the device. */
 /** What the "New …" button makes, per table. */
 const SINGULAR: Record<TableName, string> = {
   items: 'item',
@@ -83,14 +82,44 @@ const SINGULAR: Record<TableName, string> = {
   classes: 'class',
 }
 
+/** Forms for the player's own homebrew and for imported entries. Both are saved in one pack on the device. */
 export function HomebrewEditor({ state }: { state: LibraryState }) {
   const stored = state.stored.find((s) => s.id === HOMEBREW_EDIT_PACK_ID)?.pack
   const pack = stored ?? emptyHomebrewPack()
   const [table, setTable] = useState<TableName>('items')
   const [draft, setDraft] = useState<ContentPack[TableName][number]>()
   const [error, setError] = useState<string>()
-  const entries = [...(pack[table] as { id: string; name: string }[])].sort(byName)
+  const [query, setQuery] = useState('')
+  const all = editableEntries(state.library, [...state.builtin, ...state.stored.map((s) => s.pack)], table).sort((a, b) => byName(a.entry, b.entry))
+  const q = query.trim().toLowerCase()
+  const shown = q ? all.filter(({ entry }) => entry.name.toLowerCase().includes(q)) : all
+  const own = shown.filter((e) => !e.from)
+  const imported = shown.filter((e) => e.from)
   const total = TABLE_LABELS.reduce((n, [t]) => n + pack[t].length, 0)
+
+  function edit({ id }: { id: string }) {
+    const entry = structuredClone(state.library.tables[table].byId.get(id)!) as ContentPack[TableName][number]
+    // Packs can leave it to the app whether a trait is class-only. Spell it out, so that the form shows it.
+    if (table === 'traits') (entry as Trait).classOnly ??= state.library.classOnlyTraits.has(id)
+    setDraft(entry)
+  }
+
+  const row = ({ entry, from, changed }: EditableEntry) => (
+    <li key={entry.id}>
+      <div>
+        <strong>{entry.name}</strong> {changed && <span className="tag">changed</span>}
+        {from && <div className="muted">{from.name}</div>}
+      </div>
+      <span className="actions">
+        <button type="button" aria-label={`Edit ${entry.name}`} onClick={() => edit(entry)}>
+          Edit
+        </button>
+        {(changed || !from) && (
+          <ConfirmButton onConfirm={() => void state.save(removeEntry(pack, table, entry.id))}>{changed ? 'Undo changes' : 'Delete'}</ConfirmButton>
+        )}
+      </span>
+    </li>
+  )
 
   async function save() {
     if (!draft) return
@@ -109,8 +138,10 @@ export function HomebrewEditor({ state }: { state: LibraryState }) {
     <div>
       <h2>Homebrew</h2>
       <p className="lede">
-        Make your own items, abilities, traits, companions, enemies and classes. They are saved on this device as one
-        pack. Export it to share with your group; they import it in the Content tab.
+        Make your own items, abilities, traits, companions, enemies and classes, or change the ones you imported. The
+        import itself stays as it is, so you can undo a change, and importing the file again keeps your changes. Your own
+        entries and your changes are saved as one pack. Export it to share with your group; they import it in the Content
+        tab.
       </p>
       <nav className="steps" aria-label="Homebrew tables">
         {TABLE_LABELS.map(([t, label]) => (
@@ -122,10 +153,11 @@ export function HomebrewEditor({ state }: { state: LibraryState }) {
               setTable(t)
               setDraft(undefined)
               setError(undefined)
+              setQuery('')
             }}
           >
             {label}
-            {pack[t].length ? <span className="muted"> {pack[t].length}</span> : null}
+            {state.library.tables[t].all.length ? <span className="muted"> {state.library.tables[t].all.length}</span> : null}
           </button>
         ))}
       </nav>
@@ -151,30 +183,35 @@ export function HomebrewEditor({ state }: { state: LibraryState }) {
         </form>
       ) : (
         <>
-          <ul className="packs">
-            {entries.map((e) => (
-              <li key={e.id}>
-                <strong>{e.name}</strong>
-                <span className="actions">
-                  <button type="button" onClick={() => setDraft(structuredClone(pack[table].find((x) => x.id === e.id)))}>
-                    Edit
-                  </button>
-                  <ConfirmButton onConfirm={() => void state.save(removeEntry(pack, table, e.id))}>Delete</ConfirmButton>
-                </span>
-              </li>
-            ))}
-            {entries.length === 0 && <li className="muted">Nothing here yet.</li>}
-          </ul>
-          <div className="actions wrap">
-            <button type="button" className="primary" onClick={() => setDraft(blank(table))}>
-              New {SINGULAR[table]}
-            </button>
-            {total > 0 && (
-              <button type="button" onClick={() => download('my-homebrew.pack.json', packToJson(pack))}>
-                Export homebrew
+          <div className="stack">
+            <div className="actions wrap">
+              <button type="button" className="primary" onClick={() => setDraft(blank(table))}>
+                New {SINGULAR[table]}
               </button>
+              {total > 0 && (
+                <button type="button" onClick={() => download('my-homebrew.pack.json', packToJson(pack))}>
+                  Export homebrew
+                </button>
+              )}
+            </div>
+            {all.length > 8 && (
+              <input type="search" aria-label="Search by name" placeholder="Search by name" value={query} onChange={(e) => setQuery(e.target.value)} />
             )}
           </div>
+          <h3>Your own</h3>
+          <ul className="packs">
+            {own.map(row)}
+            {own.length === 0 && <li className="muted">{q ? 'No matches.' : 'Nothing here yet.'}</li>}
+          </ul>
+          {all.some((e) => e.from) && (
+            <>
+              <h3>Imported</h3>
+              <ul className="packs">
+                {imported.map(row)}
+                {imported.length === 0 && <li className="muted">No matches.</li>}
+              </ul>
+            </>
+          )}
         </>
       )}
     </div>
@@ -304,13 +341,8 @@ function EntryForm({ table, draft, onChange, lib }: { table: TableName; draft: C
 }
 
 function ClassForm({ draft: d, set, lib }: { draft: RangerClass; set: (patch: Partial<RangerClass>) => void; lib: Library }) {
-  const features = <T extends { id: string; name: string; nameHash: string; description?: string }>(ids: string[], all: T[]): ClassFeature[] =>
-    ids.flatMap((id) => {
-      const e = all.find((x) => x.id === id)
-      return e ? [{ nameHash: e.nameHash, name: e.name, description: e.description, ref: e.id }] : []
-    })
-  const ids = (fs: ClassFeature[]) => fs.map((f) => f.ref ?? '').filter(Boolean)
-  const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
+  const { traits, limitations, abilities } = lib.tables
+  const ids = <T extends { id: string; nameHash: string }>(fs: ClassFeature[], index: TableIndex<T>) => fs.flatMap((f) => featureEntry(f, index)?.id ?? [])
   const entries = <T extends { id: string; name: string; description?: string }>(all: T[]) =>
     [...all].sort(byName).map((e) => ({ id: e.id, name: e.name, description: e.description }))
   return (
@@ -332,20 +364,20 @@ function ClassForm({ draft: d, set, lib }: { draft: RangerClass; set: (patch: Pa
       <details>
         <summary>Class traits ({d.traits.length})</summary>
         <p className="muted">Make new ones under Traits first; tick "Only for a class that has it" to keep them for this class.</p>
-        <Picker entries={entries(lib.tables.traits.all)} selected={ids(d.traits)} onToggle={(id) => set({ traits: features(toggle(ids(d.traits), id), lib.tables.traits.all) })} placeholder="Search traits" />
+        <Picker entries={entries(lib.tables.traits.all)} selected={ids(d.traits, traits)} onToggle={(id) => set({ traits: toggleFeature(d.traits, id, traits) })} placeholder="Search traits" />
       </details>
       <details>
         <summary>Class limitations ({d.limitations.length})</summary>
         <Picker
           entries={entries(lib.tables.limitations.all)}
-          selected={ids(d.limitations)}
-          onToggle={(id) => set({ limitations: features(toggle(ids(d.limitations), id), lib.tables.limitations.all) })}
+          selected={ids(d.limitations, limitations)}
+          onToggle={(id) => set({ limitations: toggleFeature(d.limitations, id, limitations) })}
           placeholder="Search limitations"
         />
       </details>
       <details>
         <summary>Innate abilities and spells ({d.innate.length})</summary>
-        <Picker entries={entries(lib.tables.abilities.all)} selected={ids(d.innate)} onToggle={(id) => set({ innate: features(toggle(ids(d.innate), id), lib.tables.abilities.all) })} placeholder="Search abilities and spells" />
+        <Picker entries={entries(lib.tables.abilities.all)} selected={ids(d.innate, abilities)} onToggle={(id) => set({ innate: toggleFeature(d.innate, id, abilities) })} placeholder="Search abilities and spells" />
       </details>
     </div>
   )

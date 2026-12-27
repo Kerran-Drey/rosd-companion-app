@@ -67,7 +67,10 @@ whole classes, with the same fields as pack entries. Entries go into a
 separate `personal:homebrew` pack on the device, which loads alongside the
 book pack and can be exported as `my-homebrew.pack.json` to share with a
 group. For rule effects, "Works like" copies the hooks of an existing entry
-from the player's library, so the code needs no book names.
+from the player's library, so the code needs no book names. The editor also
+lists every imported entry. Changing one saves a copy with the same id in
+`personal:homebrew`, which stands in for the imported one: the import stays as
+it was, the change can be undone, and importing the file again keeps it.
 
 Companions track progression points. When the rules tables have a
 `companionProgression` list (rows of `points`, `reward` and `amount`, where the
