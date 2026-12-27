@@ -49,7 +49,7 @@ export interface Library {
   aliases: Map<string, string>
 }
 
-/** The player's own homebrew, made in the app. It is never replaced by a book. */
+/** The player's own homebrew, and their changes to imported entries, made in the app. It is never replaced by a book. */
 export const HOMEBREW_EDIT_PACK_ID = 'personal:homebrew'
 /** Books in the order they build on each other. Others come after these. */
 const BOOK_ORDER = ['pdf:core']
@@ -64,10 +64,9 @@ function rank(pack: ContentPack): number {
 function indexTable<T extends { id: string; nameHash: string }>(entries: T[]): TableIndex<T> {
   const byId = new Map<string, T>()
   const byHash = new Map<string, T>()
-  for (const e of entries) {
-    byId.set(e.id, e)
-    byHash.set(e.nameHash, e)
-  }
+  for (const e of entries) byId.set(e.id, e)
+  // The name an entry had before the player renamed it leads to the renamed one.
+  for (const e of entries) byHash.set(e.nameHash, byId.get(e.id)!)
   return { all: [...byId.values()], byId, byHash }
 }
 

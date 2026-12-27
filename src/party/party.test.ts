@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 import { MemoryStore } from '../../server/src/memory-store.ts'
 import { Room, type Peer } from '../../server/src/room.ts'
+import { emptyHomebrewPack, upsertEntry } from '../content/homebrew-edit.ts'
 import { contentPackSchema } from '../content/schema.ts'
 import { CompanionDb, listRangers, loadState, saveRanger } from '../storage/db.ts'
 import { newCompanion, newRanger } from '../storage/rangers.ts'
@@ -250,6 +251,20 @@ describe('a linked party', () => {
     const stored = await Promise.all(room.store.rows.map(async (r) => new TextDecoder('latin1').decode(await unseal(keys, 'state', r.data))))
     expect(stored.join()).toContain('Ann')
     expect(stored.join()).not.toContain('Zorbles go first')
+  })
+
+  it('hands on a changed book entry the same way, without storing it', async () => {
+    const { room, a, b } = await party()
+    const rule = { id: 'injury:q', name: 'Zorbled', nameHash: '', hooks: [], description: 'Zorbles bite.', source: { pack: '' } }
+    const changed = await upsertEntry(emptyHomebrewPack(), 'injuries', rule)
+    a.m.setOwnContent(await partsOf([pack, changed], [], {}))
+    await until(() => state(b.m).content?.packs.length === 2)
+    expect(state(b.m).content!.packs[1].injuries[0].description).toBe('Zorbles bite.')
+    await settled(a.m, b.m)
+    const keys = await deriveKeys(state(b.m).link)
+    const stored = await Promise.all(room.store.rows.map(async (r) => new TextDecoder('latin1').decode(await unseal(keys, 'state', r.data))))
+    expect(stored.join()).toContain('My homebrew')
+    expect(stored.join()).not.toMatch(/Zorble/)
   })
 
   it('lets a guest pass the content on while the first player is away', async () => {
