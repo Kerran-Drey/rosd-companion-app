@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Ability, Injury, Limitation, RangerClass } from '../content/schema.ts'
 import { hookedItem, hookedTrait, testLibrary, testRules } from '../test/fixtures.ts'
-import { computeRanger, emptyBuild, formatWithDamage, levelOptions, type RangerBuild } from './ranger.ts'
+import { computeRanger, emptyBuild, formatWithDamage, levelOptions, type RangerBuild, withoutLevel } from './ranger.ts'
 
 const source = { pack: 'test' }
 const ability = (id: string): Ability => ({ id, name: id, nameHash: id, hooks: [], source, isSpell: false, classOnly: false, rare: false })
@@ -249,6 +249,33 @@ describe('levelling', () => {
     )
     expect(sheet.stats.move).toBe(7)
     expect(sheet.warnings.map((w) => w.code)).toContain('stats.cap')
+  })
+})
+
+describe('what a level raises stats and skills from', () => {
+  const levels: RangerBuild['levels'] = [
+    { kind: 'skills', skills: { climb: 2 } },
+    { kind: 'stats', stat: 'fight' },
+    { kind: 'none' },
+    { kind: 'none' },
+    { kind: 'skills', skills: { climb: 1 } },
+  ]
+  const b = build({ skillPoints: { climb: 1 }, levels })
+  const at = (level: number) => computeRanger(b, { players: 1, campaignXp: xpFor(level) }, lib, testRules)
+
+  it('leaves out the level itself and keeps the others', () => {
+    const sheet = at(5)
+    expect(sheet.skills.climb).toBe(4)
+    expect(withoutLevel(1, b, sheet).skills.climb).toBe(2)
+    expect(withoutLevel(5, b, sheet).skills.climb).toBe(3)
+    expect(withoutLevel(2, b, sheet).stats.fight).toBe(sheet.levelledStats.fight - 1)
+    expect(withoutLevel(1, b, sheet).stats).toEqual(sheet.levelledStats)
+  })
+
+  it('takes nothing off for a level not yet reached', () => {
+    const sheet = at(1)
+    expect(withoutLevel(5, b, sheet).skills.climb).toBe(3)
+    expect(withoutLevel(2, b, sheet).stats.fight).toBe(sheet.levelledStats.fight)
   })
 })
 

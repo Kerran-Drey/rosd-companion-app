@@ -103,6 +103,8 @@ export interface RangerSheet {
   xp: XpProgress
   level: number
   buildPoints: BuildPointBreakdown
+  /** Stats after build points and level-ups, before gear. The levelling caps apply to these. */
+  levelledStats: Stats
   /** Stats after level-ups and gear, before injuries and conditions. */
   baseStats: Stats
   /** Stats to play with. */
@@ -172,6 +174,20 @@ const ALTERNATIVES: Record<LevelBonus, LevelChoice['kind'][]> = {
 export function levelOptions(level: number, rules: RulesTables): { bonus: LevelBonus; kinds: LevelChoice['kind'][] } {
   const bonus = bonusForLevel(level, rules)
   return { bonus, kinds: ALTERNATIVES[bonus] }
+}
+
+/**
+ * The ranger's current stats (before gear) and skills without what was chosen
+ * at `level`, so that the choice can show what it raises them from.
+ */
+export function withoutLevel(level: number, build: RangerBuild, sheet: RangerSheet): { stats: Stats; skills: Skills } {
+  const stats = { ...sheet.levelledStats }
+  const skills = { ...sheet.skills }
+  // A choice for a level not yet reached is not in the sheet.
+  const choice = level <= sheet.level ? build.levels[level - 1] : undefined
+  if (choice?.kind === 'stats') stats[choice.stat] -= 1
+  if (choice?.kind === 'skills') for (const k of SKILL_KEYS) skills[k] -= choice.skills[k] ?? 0
+  return { stats, skills }
 }
 
 /** Combine a build with content and rules into a playable ranger sheet. */
@@ -377,6 +393,8 @@ export function computeRanger(build: RangerBuild, ctx: RangerContext, lib: Libra
     }
   }
 
+  const levelledStats: Stats = { ...baseStats }
+
   const items = lookup(t.items.byId, build.items, 'item', warnings)
   const damage: DamageModifiers = { fight: 0, shoot: 0 }
   const seenEffectHooks = new Set<string>()
@@ -473,6 +491,7 @@ export function computeRanger(build: RangerBuild, ctx: RangerContext, lib: Libra
       recruitment: recruitmentBp,
       remaining,
     },
+    levelledStats,
     baseStats,
     stats,
     damage,
