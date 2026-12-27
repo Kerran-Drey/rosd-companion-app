@@ -10,16 +10,13 @@ import { IdField, SheetTop } from '../SheetTop.tsx'
 import { SlotList } from './Gear.tsx'
 import { ThemePicker } from './ThemePicker.tsx'
 import { AddAbility, AddTrait, CompanionAbilities, CompanionTraits } from './CompanionParts.tsx'
-import { companionCards } from '../../print/cards.ts'
-import { CardPages } from '../print/CardPages.tsx'
 import { PrintButton } from '../print/PrintButton.tsx'
-import { PrintCompanionSheet } from '../print/PrintSheets.tsx'
+import { CompanionPages } from '../print/SheetPages.tsx'
 import { themeStyle } from '../themes.ts'
 import {
   byName,
   companionSkillGains,
   generalTraitRules,
-  printItemTags,
   rewardLabel,
   STARTING_SKILL_LABEL,
   startingCompanionSkills,
@@ -388,13 +385,7 @@ export function CompanionsView({ record, sheet, lib, rules, setRecord, openIndex
               <PortraitButtons src={c.portrait} onChange={(portrait) => setCompanion(n, (x) => ({ ...x, portrait }))} />
               <PrintButton
                 title={`${c.name || cs.companion?.name || 'Companion'} sheet and cards`}
-                style={theme}
-                render={() => (
-                  <>
-                    <PrintCompanionSheet companion={c} sheet={cs} ranger={record.build.name} {...{ lib, showTraits }} />
-                    <CardPages cards={companionCards(cs, c, lib, printItemTags)} />
-                  </>
-                )}
+                render={() => <CompanionPages companion={c} sheet={cs} {...{ record, lib }} />}
               />
               <details>
                 <summary>Colour scheme</summary>

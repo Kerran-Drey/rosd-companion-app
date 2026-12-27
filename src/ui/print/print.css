@@ -22,7 +22,9 @@
   :root:has(body.printing) { background: #fff; }
 }
 .print-page { break-after: page; }
-.print-page:last-child { break-after: auto; }
+.print-root > .print-page:last-child, .print-set:last-child > .print-page:last-child { break-after: auto; }
+/* One ranger's or companion's pages, which set their own colours. */
+.print-set { --band: var(--theme-accent-light); --accent: var(--band); }
 
 .boxes { display: inline-flex; flex-wrap: wrap; gap: 1mm; }
 .boxes i { width: 3.4mm; height: 3.4mm; border: 0.3mm solid var(--band); border-radius: 0.5mm; background: #fff; }
