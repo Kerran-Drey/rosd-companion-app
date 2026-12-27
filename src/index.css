@@ -226,7 +226,6 @@ input.used { flex: none; }
 .entry:has(input.used:checked) .entry-name { text-decoration: line-through; opacity: 0.6; }
 .chosen { background: var(--paper); border-left: 3px solid var(--accent); padding: 6px 10px; border-radius: 4px; }
 .chosen p { margin: 4px 0 0; }
-.scenario-log { list-style: none; padding: 0; display: grid; gap: 8px; }
 .scenario-row { display: flex; gap: 8px; align-items: center; }
 .scenario-row input:not(.xp-input) { flex: 1; min-width: 0; }
 .scenario-row .xp-input { width: 6em; flex: none; }
@@ -496,6 +495,37 @@ form h4 { margin: 12px 0 0; }
 .panel .summary { margin: 0; padding-top: 12px; border-top: 1px solid var(--line); }
 .panel-notes textarea { display: block; min-height: 7rem; border: 0; border-radius: 0; padding: 12px 14px; }
 .scenario-end .primary { flex: 1 1 16rem; }
+
+/*
+ * --- Campaign log: a coloured title bar for each scenario -----------------
+ * Six colours take turns, so that neighbours always differ. White text is readable on all of them.
+ */
+.scenario-log { list-style: none; padding: 0; display: grid; gap: 14px; }
+.log-entry { --log-band: #2f5d46; --log-line: var(--log-band); border: 2px solid var(--log-line); border-radius: 8px; overflow: hidden; background: color-mix(in srgb, var(--log-band) 7%, var(--card)); }
+.log-entry:nth-child(6n + 2) { --log-band: #8a5a12; }
+.log-entry:nth-child(6n + 3) { --log-band: #2c4a7a; }
+.log-entry:nth-child(6n + 4) { --log-band: #8e2a2a; }
+.log-entry:nth-child(6n + 5) { --log-band: #1f6a6a; }
+.log-entry:nth-child(6n) { --log-band: #5b3a82; }
+[data-mode='dark'] .log-entry { --log-line: color-mix(in srgb, #fff 18%, var(--log-band)); }
+.log-head { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--log-band); color: #fff; }
+.log-number { min-width: 1.2em; font: 700 1.2rem/1.3 'Playfair Display', Georgia, serif; font-variant-numeric: lining-nums; }
+.log-head input { flex: 1; min-width: 0; background: rgb(255 255 255 / 0.1); border-color: rgb(255 255 255 / 0.3); color: inherit; color-scheme: dark; }
+.log-head input:not(.xp-input) { font: 700 1.1rem/1.3 'Playfair Display', Georgia, serif; }
+.log-head input:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.log-head .xp-input { flex: none; width: 5em; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.log-body { display: grid; gap: 8px; padding: 8px 12px 12px; }
+@media (max-width: 480px) {
+  .log-head { gap: 6px; padding: 6px 8px; }
+  .log-number { min-width: 0; }
+  .log-head input:not(.xp-input) { font-size: 1rem; }
+  .log-head .xp-input { width: 3.6em; appearance: textfield; }
+}
+/* The empty row to type the next scenario into. */
+.log-entry.log-new { border: 2px dashed var(--line); background: var(--card); }
+.log-new .log-head { background: none; color: var(--muted); }
+.log-new .log-head input { background: var(--card); border-color: var(--line); color: var(--ink); color-scheme: inherit; }
+.log-new .log-head input:focus-visible { outline-color: var(--accent); }
 
 /* --- Linked party ----------------------------------------------------------- */
 .party-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; width: 100%; margin: 12px 0; text-align: left; }
