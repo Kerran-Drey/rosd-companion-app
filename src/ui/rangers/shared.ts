@@ -74,7 +74,7 @@ export function toggle(list: string[], id: string): string[] {
 
 /**
  * Whether trait and limitation rules for any ranger are loaded. Class
- * features (such as the built-in homebrew class's) don't count, so with the
+ * features (such as a homebrew class's) don't count, so with the
  * core book alone both are false.
  */
 export function generalTraitRules(lib: Library): { traits: boolean; limitations: boolean } {

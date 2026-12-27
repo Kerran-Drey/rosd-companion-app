@@ -10,8 +10,7 @@ Database tab of their character sheet. Everything they import stays on their
 device, unless they start a linked party and share it with their players.
 
 The one exception is the author's own homebrew, which ships built in: the
-Blood Knight class (with its traits, limitations, Vampiric Bite and Swarm of
-Bats), the Throwing Knife Belt and Scroll Bag items, and a plain Scroll.
+Throwing Knife Belt and Scroll Bag items, and a plain Scroll.
 
 ## Status
 

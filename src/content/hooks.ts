@@ -46,8 +46,6 @@ export const HOOKS = {
   lostFingers: { table: 'injury', hash: 'cb7e371dd3e69f36' },
   psychologicalScars: { table: 'injury', hash: '739e7f84bf7858f9' },
   neverQuiteAsStrong: { table: 'injury', hash: '7488b8f210d0791f' },
-  determineWeakness: { table: 'trait', hash: '72d1f2098ece2aca' },
-  holdCreature: { table: 'ability', hash: 'b4627730ec04b855' },
   // Homebrew (ships with the app).
   throwingKnifeBelt: { table: 'item', hash: '269337086e68ac7d' },
   scrollBag: { table: 'item', hash: '10ca077b42c995c0' },
