@@ -105,6 +105,8 @@ function LevelRow({
   const { bonus, kinds } = levelOptions(level, rules)
   const c = choice ?? { kind: 'none' }
   const lv = rules.levelling
+  const spent = c.kind === 'skills' ? SKILL_KEYS.reduce((n, k) => n + (c.skills[k] ?? 0), 0) : 0
+  const left = lv.skillPointsPerLevel - spent
   const before = withoutLevel(level, record.build, sheet)
   const taken = new Set(sheet.abilities.map((a) => a.id))
   const ownTraits = new Set(sheet.traits.map((t) => t.id))
@@ -127,7 +129,10 @@ function LevelRow({
       {c.kind === 'skills' && (
         <div className="grid-skills">
           <p className="muted">
-            Up to +{lv.skillPointsPerLevel} in total, at most +{lv.maxSkillIncreasePerLevel} per skill.
+            Up to +{lv.skillPointsPerLevel} in total, at most +{lv.maxSkillIncreasePerLevel} per skill.{' '}
+            <strong className={left < 0 ? 'over' : undefined} role="status">
+              {left < 0 ? `${-left} too many.` : `${left} left.`}
+            </strong>
           </p>
           {SKILL_KEYS.map((k) => (
             <Stepper
@@ -135,7 +140,7 @@ function LevelRow({
               label={SKILL_LABELS[k]}
               hint={c.skills[k] ? `${signed(before.skills[k])} → ${signed(before.skills[k] + c.skills[k])}` : `now ${signed(before.skills[k])}`}
               value={c.skills[k] ?? 0}
-              max={lv.maxSkillIncreasePerLevel}
+              max={Math.min(lv.maxSkillIncreasePerLevel, (c.skills[k] ?? 0) + Math.max(0, left))}
               onChange={(v) => onChange({ kind: 'skills', skills: { ...c.skills, [k]: v } })}
             />
           ))}
