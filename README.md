@@ -12,7 +12,7 @@ adding your pdf's on the "Content" tab (see more information below).
 
 ## App Guide
 
-## Getting Started
+### Getting Started
 In **Content**, choose a PDF under *Import a rulebook*: the Deluxe Edition
 first, then A Gathering of Heroes. The PDF is read on the device (with pdf.js,
 which also works offline), never uploaded and not kept. A review screen shows
@@ -143,9 +143,9 @@ The code is in `src/party`: `doc.ts` (records in a Yjs document), `session.ts`
 
 
 
-# Technical Information
+## Technical Information
 
-## The sync server
+### The sync server
 
 `server/` is a Cloudflare Worker with one SQLite-backed Durable Object per
 party, which fits the free plan. It keeps an encrypted log of changes that members
@@ -168,7 +168,7 @@ To deploy it from the Cloudflare dashboard:
 To host the app elsewhere, add its address to `ALLOWED_ORIGINS` in
 `server/wrangler.jsonc`.
 
-## Stack
+### Stack
 
 React + TypeScript, built with Vite as an installable PWA (works offline).
 Zod validates every content table and rules file, Dexie stores packs in
@@ -181,7 +181,7 @@ npm test           # unit tests
 npm run build      # production build in dist/
 ```
 
-## How content works
+### How content works
 
 - **Content packs** (`src/content/schema.ts`) hold typed tables: items, heroic
   abilities and spells, traits, limitations, classes, injuries, companions and
@@ -199,7 +199,7 @@ npm run build      # production build in dist/
   only the SHA-256 of each name; the hook attaches when an imported entry's
   name hashes to it.
 
-## PDF Importing
+### PDF Importing
 
 The code is in `src/pdf`:
 
@@ -227,7 +227,7 @@ counts, the review screen says so. On the command line:
 npm run pack:pdf -- core.pdf heroes.pdf   # writes core.pack.json, heroes.pack.json
 ```
 
-## The engine
+### The engine
 
 `src/engine` is pure TypeScript with no UI code:
 
@@ -238,7 +238,7 @@ npm run pack:pdf -- core.pdf heroes.pdf   # writes core.pack.json, heroes.pack.j
 - `campaign.ts`: party XP from the scenario log, and encounter XP
 - `companion.ts`: companion stat lines with injuries and conditions
 
-## Hosting on GitHub Pages
+### Hosting on GitHub Pages
 
 Every push to `main` builds the app and deploys it to GitHub Pages with
 `.github/workflows/pages.yml`, at `https://<owner>.github.io/<repo>/`, or at
