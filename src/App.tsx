@@ -68,7 +68,7 @@ export default function App() {
   return (
     <div className="app">
       <header>
-        <h1>Rangers of Shadow Deep Companion</h1>
+        <h1>Rangers of Shadow Deep Companion App</h1>
         <nav className="main-nav">
           {tabs.map(([t, label]) => (
             <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>

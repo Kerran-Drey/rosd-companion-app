@@ -12,8 +12,11 @@ export interface Theme {
   dark: { accent: string; tint: string }
 }
 
+/** The default scheme has no tint of its own: it shows the background picked for the app. */
+const APP_PAPER = 'var(--app-paper)'
+
 export const THEMES: Theme[] = [
-  { id: 'forest', label: 'Forest', light: { accent: '#2f5d46', tint: '#f4efe3' }, dark: { accent: '#8fc4a6', tint: '#161a17' } },
+  { id: 'forest', label: 'Forest', light: { accent: '#2f5d46', tint: APP_PAPER }, dark: { accent: '#8fc4a6', tint: APP_PAPER } },
   { id: 'crimson', label: 'Crimson', light: { accent: '#8e2a2a', tint: '#f6ece8' }, dark: { accent: '#ec9a8f', tint: '#1c1515' } },
   { id: 'midnight', label: 'Midnight', light: { accent: '#2c4a7a', tint: '#ebeff5' }, dark: { accent: '#9db8e6', tint: '#13171e' } },
   { id: 'amber', label: 'Amber', light: { accent: '#8a5a12', tint: '#f7f0e0' }, dark: { accent: '#e8bd6c', tint: '#1c1912' } },
