@@ -3,7 +3,9 @@ import { importDatabaseCsv, type ImportReport } from '../content/database-import
 import { importGmCsv } from '../content/gm-import.ts'
 import { packToJson, parsePackJson } from '../content/pack-file.ts'
 import { describeSetup, missingParts } from '../content/pack-check.ts'
-import { TABLES } from '../content/schema.ts'
+import { HOMEBREW_EDIT_PACK_ID } from '../content/homebrew-edit.ts'
+import { TABLES, type TableName } from '../content/schema.ts'
+import { addToPack, isOwn } from '../party/content.ts'
 import type { EnemyPortraits } from '../storage/table.ts'
 import { EnemyPortraitsView } from './EnemyPortraitsView.tsx'
 import { HomebrewEditor } from './homebrew/HomebrewEditor.tsx'
@@ -29,14 +31,11 @@ export function LibraryPage({
   pdf,
   enemyPortraits,
   setEnemyPortraits,
-  party,
 }: {
   state: LibraryState
   pdf: PdfImportState
   enemyPortraits: EnemyPortraits
   setEnemyPortraits: (f: (p: EnemyPortraits) => EnemyPortraits) => void
-  /** Whose content the linked party uses, when there is one. */
-  party: 'own' | 'other' | undefined
 }) {
   const [report, setReport] = useState<ImportReport>()
   const [message, setMessage] = useState<string>()
@@ -79,8 +78,12 @@ export function LibraryPage({
     setReport(undefined)
     try {
       const pack = parsePackJson(await file.text())
-      await state.save(pack)
-      setMessage(`Imported ${pack.name}.`)
+      const current = state.linked && pack.id === HOMEBREW_EDIT_PACK_ID && state.stored.find((s) => s.id === pack.id)?.pack
+      // The party's homebrew stays, and the file's comes with it.
+      await state.save(current ? addToPack(current, pack) : pack)
+      const known = (t: TableName, id: string) => isOwn(id) || state.library.tables[t].all.some((e) => e.id === id)
+      const left = current ? TABLES.flatMap((t) => pack[t].filter((e) => !known(t, e.id))).length : 0
+      setMessage(`Imported ${pack.name}.${left ? ` ${left} changed entries were left out, because the book they belong to is not on this device.` : ''}`)
     } catch (e) {
       setMessage(`Could not read ${file.name}: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
@@ -91,11 +94,10 @@ export function LibraryPage({
   const lib = state.library
   const viewNav = (
     <>
-    {party && (
+    {state.linked && (
       <p className="card">
-        {party === 'own'
-          ? 'Your linked party plays with the content below. What you add or change here reaches the other players too.'
-          : 'Your linked party plays with another player\'s content. What you import here stays on this device and is used again when you leave the party.'}
+        You're in a linked party. Homebrew, changes to imported entries and enemy portraits reach every player, and each of
+        them can edit these too. Books and files you import stay on this device: every player imports their own.
       </p>
     )}
     <nav className="steps content-views" aria-label="Content views">
@@ -144,8 +146,7 @@ export function LibraryPage({
       <h2>Content library</h2>
       <p className="lede">
         The app ships no book content. Add your own: import your rulebook PDFs, export the Database tab of your sheet as
-        CSV, or load a content pack or rules tables file. Everything stays on this device, unless you start a linked party
-        and share it with your players. Where a rulebook and a sheet
+        CSV, or load a content pack or rules tables file. What you import stays on this device. Where a rulebook and a sheet
         differ, the rulebook wins.
       </p>
 
@@ -226,7 +227,7 @@ export function LibraryPage({
             <div>
               <strong>{s.name}</strong>
               <div className="muted">
-                {counts(s.pack)} · imported {new Date(s.importedAt).toLocaleString()}
+                {counts(s.pack)} · {s.importedAt ? `imported ${new Date(s.importedAt).toLocaleString()}` : 'shared with your party'}
               </div>
               {missingParts(s.pack).length > 0 && (
                 <div className="warn">
@@ -238,9 +239,11 @@ export function LibraryPage({
               <button onClick={() => download(`${s.id.replace(/[^a-z0-9]+/gi, '-')}.pack.json`, packToJson(s.pack))}>
                 Back up
               </button>
-              <button className="danger" onClick={() => void state.remove(s.id)}>
-                Remove
-              </button>
+              {s.importedAt && (
+                <button className="danger" onClick={() => void state.remove(s.id)}>
+                  Remove
+                </button>
+              )}
             </div>
           </li>
         ))}

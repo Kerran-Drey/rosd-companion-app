@@ -2,13 +2,14 @@ import { useState } from 'react'
 import { earnedXp } from '../engine/campaign.ts'
 import { secretFrom } from '../party/crypto.ts'
 import type { PartyManager } from '../party/manager.ts'
-import { linkOf, type PartyState } from '../party/session.ts'
+import { linkOf, type Contribution, type PartyState } from '../party/session.ts'
 import { detachXp, settleXp, type RangerRecord } from '../storage/rangers.ts'
 import type { CampaignState, CurrentScenario } from '../storage/table.ts'
 import { ConfirmButton, Toggle } from './components.tsx'
 import type { Party } from './useParty.ts'
 
 const nameOf = (r: RangerRecord) => r.build.name || 'Unnamed ranger'
+const count = (n: number, one: string, many = `${one}s`) => (n ? `${n} ${n === 1 ? one : many}` : undefined)
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 function statusText(s: PartyState): string {
@@ -40,25 +41,57 @@ export function PartyBar({ party, onOpen }: { party: Party; onOpen: () => void }
   )
 }
 
-/** Shown instead of a page while the party's content is not on this device yet. */
+/** Shown instead of a page until the party's data arrived. */
 export function WaitingForParty({ party }: { party: Party }) {
-  const s = party.state
   return (
     <section className="stack">
       <h2>Getting the party ready</h2>
       <div className="card">
-        {!s.joined ? (
-          <p>{statusText(s)}</p>
-        ) : s.contentUnreadable ? (
-          <p>The party's content was made with a newer version of the app. Close the app everywhere and open it again to update.</p>
-        ) : (
-          <p>
-            You're in the party, but its rules and content are not on this device yet. They come from another player who
-            has them. If this takes longer than a few seconds, ask one of them to open the app.
-          </p>
-        )}
+        <p>{statusText(party.state)}</p>
       </div>
     </section>
+  )
+}
+
+/** What this device lacks to show everything the party uses. */
+export function MissingContent({ party, onImport }: { party: Party; onImport: () => void }) {
+  const { content, missingBooks, library } = party
+  const rules = library.library.rules
+  const from = new Map<string, string[]>()
+  let unnamed = 0
+  for (const { label } of content.missing) {
+    if (label) from.set(label.book, [...(from.get(label.book) ?? []), label.name])
+    else unnamed++
+  }
+  if (rules && !missingBooks.length && !from.size && !unnamed) return null
+  return (
+    <div className="card" role="status">
+      <strong>{rules ? 'Some content is not on this device' : 'Add your rulebook'}</strong>
+      <p>
+        Every player imports their own books, and linked parties do not pass book content on.
+        {!rules && ' Import your rulebook PDF to see the sheets and rules here.'}
+      </p>
+      {missingBooks.length > 0 && <p>This party plays with {missingBooks.join(' and ')}.</p>}
+      {from.size > 0 && (
+        <details>
+          <summary>{[...from.values()].flat().length} entries in use that you don't have</summary>
+          <ul>
+            {[...from].map(([book, names]) => (
+              <li key={book}>
+                {book}: {names.sort().join(', ')}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {unnamed > 0 && <p>{unnamed} more {unnamed === 1 ? 'entry' : 'entries'} in use {unnamed === 1 ? 'is' : 'are'} not on this device.</p>}
+      {rules && <p className="warn">Until you import them, numbers that depend on them can be wrong here.</p>}
+      <div className="actions">
+        <button type="button" className="primary" onClick={onImport}>
+          Go to Content
+        </button>
+      </div>
+    </div>
   )
 }
 
@@ -69,7 +102,8 @@ export function PartyPage({
   setInvite,
   local,
   onLeft,
-  canShare,
+  contribution,
+  onImport,
 }: {
   manager: PartyManager
   party: Party | undefined
@@ -78,8 +112,9 @@ export function PartyPage({
   /** What is on this device outside the party. */
   local: { rangers: RangerRecord[]; campaign: CampaignState; scenario: CurrentScenario }
   onLeft: (table: Awaited<ReturnType<PartyManager['leave']>>) => Promise<void>
-  /** This device has rules tables, so a party can play with its content. */
-  canShare: boolean
+  /** What the player made on this device. */
+  contribution: Contribution
+  onImport: () => void
 }) {
   const other = invite && invite !== party?.state.link
   return (
@@ -94,7 +129,7 @@ export function PartyPage({
         </div>
       )}
       {party ? (
-        <Current party={party} local={local} onLeft={onLeft} canShare={canShare} />
+        <Current party={party} local={local} onLeft={onLeft} onImport={onImport} />
       ) : (
         <>
           {invite ? (
@@ -102,7 +137,7 @@ export function PartyPage({
           ) : (
             <Join manager={manager} />
           )}
-          {!invite && <Start manager={manager} local={local} canShare={canShare} />}
+          {!invite && <Start manager={manager} local={local} contribution={contribution} />}
         </>
       )}
     </section>
@@ -117,9 +152,9 @@ function Invited({ manager, secret, onDone }: { manager: PartyManager; secret: s
     <div className="card">
       <p>
         <strong>You're invited to a party.</strong> You'll see and edit the same ranger sheets, scenario and campaign as
-        everyone else. You need no account and no rulebook PDFs.
+        everyone else. You need no account, but you do need your own rulebook PDFs. Import them in the Content tab.
       </p>
-      <p className="muted">Rangers you already have stay on this device. You can bring them along after joining.</p>
+      <p className="muted">Rangers and homebrew you already have stay on this device. You can bring them along after joining.</p>
       {isIos() && !installed && (
         <p>
           On an iPhone or iPad, the app on your Home Screen keeps its own data. To use the party there, copy this link,
@@ -178,11 +213,11 @@ function Join({ manager }: { manager: PartyManager }) {
 function Start({
   manager,
   local,
-  canShare,
+  contribution,
 }: {
   manager: PartyManager
   local: { rangers: RangerRecord[]; campaign: CampaignState; scenario: CurrentScenario }
-  canShare: boolean
+  contribution: Contribution
 }) {
   const [name, setName] = useState('')
   const [without, setWithout] = useState<string[]>([])
@@ -192,6 +227,7 @@ function Start({
       onSubmit={(e) => {
         e.preventDefault()
         void manager.create({
+          ...contribution,
           name: name.trim(),
           campaign: local.campaign,
           scenario: local.scenario,
@@ -200,40 +236,34 @@ function Start({
       }}
     >
       <h3>Start a party</h3>
-      {!canShare ? (
-        <p>Import your rulebook in the Content tab first. The whole party plays with the content of the player who starts it.</p>
-      ) : (
-        <>
-          <p>You get a link to send to your players. Everyone who opens it plays with your content, so only you need the books.</p>
-          <label>
-            Party name
-            <input value={name} placeholder="For example Tuesday group" onChange={(e) => setName(e.target.value)} />
-          </label>
-          {local.rangers.length > 0 && (
-            <div>
-              <strong>Rangers to bring</strong>
-              {local.rangers.map((r) => (
-                <Toggle
-                  key={r.id}
-                  label={nameOf(r)}
-                  checked={!without.includes(r.id)}
-                  onChange={(on) => setWithout((w) => (on ? w.filter((x) => x !== r.id) : [...w, r.id]))}
-                />
-              ))}
-            </div>
-          )}
-          <p className="muted">
-            Your campaign log and current scenario come along too. Your imported content goes only to players who open the
-            link, encrypted, and is not stored on the server. Anyone with the link can see and change everything in the
-            party, so send it only to people you play with.
-          </p>
-          <div className="actions">
-            <button type="submit" className="primary">
-              Start party
-            </button>
-          </div>
-        </>
+      <p>You get a link to send to your players. Everyone who opens it imports their own rulebook PDFs and shares the rest.</p>
+      <label>
+        Party name
+        <input value={name} placeholder="For example Tuesday group" onChange={(e) => setName(e.target.value)} />
+      </label>
+      {local.rangers.length > 0 && (
+        <div>
+          <strong>Rangers to bring</strong>
+          {local.rangers.map((r) => (
+            <Toggle
+              key={r.id}
+              label={nameOf(r)}
+              checked={!without.includes(r.id)}
+              onChange={(on) => setWithout((w) => (on ? w.filter((x) => x !== r.id) : [...w, r.id]))}
+            />
+          ))}
+        </div>
       )}
+      <p className="muted">
+        Your campaign log, current scenario, homebrew, changes to imported entries, rule notes and enemy portraits come
+        along too. Your books stay on this device. Anyone with the link can see and change everything in the party, so
+        send it only to people you play with.
+      </p>
+      <div className="actions">
+        <button type="submit" className="primary">
+          Start party
+        </button>
+      </div>
     </form>
   )
 }
@@ -242,19 +272,28 @@ function Current({
   party,
   local,
   onLeft,
-  canShare,
+  onImport,
 }: {
   party: Party
   local: { rangers: RangerRecord[]; campaign: CampaignState }
   onLeft: (table: Awaited<ReturnType<PartyManager['leave']>>) => Promise<void>
-  canShare: boolean
+  onImport: () => void
 }) {
-  const { manager, session, state: s } = party
+  const { manager, session, state: s, notShared, content } = party
   const [keepAll, setKeepAll] = useState(false)
   const [error, setError] = useState<string>()
   const outside = local.rangers.filter((r) => !s.rangers.some((x) => x.id === r.id))
   /** The ranger keeps the XP it had here, and follows the party's log from now on. */
-  const bring = (r: RangerRecord) => session.addRanger(settleXp(detachXp(r, earnedXp(local.campaign)), earnedXp(s.campaign)))
+  const bring = (r: RangerRecord) => {
+    party.bring([r])
+    session.addRanger(settleXp(detachXp(r, earnedXp(local.campaign)), earnedXp(s.campaign)))
+  }
+  const extras = [
+    count(notShared.entries, 'homebrew entry', 'homebrew entries'),
+    count(notShared.changed, 'change to an imported entry', 'changes to imported entries'),
+    count(notShared.notes, 'rule note'),
+    count(notShared.portraits, 'enemy portrait'),
+  ].filter((x) => !!x)
   const live = s.joined && s.status !== 'closed' && s.status !== 'missing'
 
   const leave = (
@@ -263,14 +302,15 @@ function Current({
         <>
           <p className="muted">
             Rangers you brought or made stay on this device as they are now
-            {session.row.started ? ', and so does the campaign' : ''}. The other players keep the party.
+            {session.row.started ? ', and so do the campaign, homebrew, changes, rule notes and portraits' : ', and so does the homebrew the players made'}.
+            The other players keep the party.
           </p>
           <Toggle label="Keep a copy of everyone's rangers" checked={keepAll} onChange={setKeepAll} />
           {s.unsent && <p className="warn">Some of your changes have not reached the others yet. They won't if you leave now.</p>}
         </>
       )}
       <div className="actions wrap">
-        <ConfirmButton onConfirm={() => void manager.leave({ keepAll }).then(onLeft).catch((e: unknown) => setError(errorText(e)))}>
+        <ConfirmButton onConfirm={() => void party.leave({ keepAll }).then(onLeft).catch((e: unknown) => setError(errorText(e)))}>
           {s.joined ? 'Leave party' : 'Cancel'}
         </ConfirmButton>
       </div>
@@ -350,22 +390,28 @@ function Current({
         )}
       </div>
 
+      <MissingContent party={party} onImport={onImport} />
+
       <div className="card">
-        <h3>Rules and content</h3>
-        {s.sharesContent ? (
-          <p>The party plays with the content on this device. If you add a book in the Content tab, everyone gets it.</p>
-        ) : (
+        <h3>Content</h3>
+        <p>
+          Homebrew, changes to imported entries, rule notes and enemy portraits belong to the whole party. Every player can
+          edit them in the Content and Rules tabs. The books stay on each player's own device.
+        </p>
+        {content.unfit.length > 0 && (
+          <p className="warn">
+            Another player changed the text of {content.unfit.join(', ')}, but your book has other wording there, so you see
+            your book's text.
+          </p>
+        )}
+        {extras.length > 0 && (
           <>
-            <p>
-              The party plays with another player's content.
-              {s.partsMissing > 0 &&
-                ` ${s.content ? 'An update' : 'It'} is still on its way: a player who has it needs to have the app open.`}
-            </p>
-            {canShare && (
-              <div className="actions">
-                <ConfirmButton onConfirm={() => session.shareOwnContent()}>Use my content for the party</ConfirmButton>
-              </div>
-            )}
+            <p>Only on this device: {extras.join(', ')}.</p>
+            <div className="actions">
+              <button type="button" onClick={() => party.bring()}>
+                Add to the party
+              </button>
+            </div>
           </>
         )}
       </div>

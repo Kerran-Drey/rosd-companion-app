@@ -48,6 +48,9 @@ function needs(build: RangerBuild, lib: Library): Record<RareKind, { abilityIds:
 
 export function syncRareTraits(prev: RangerBuild, next: RangerBuild, lib: Library): RangerBuild {
   const before = needs(prev, lib)
+  // An entry from a book that is not on this device may still need the trait.
+  const here = (e: { source: { pack: string } } | undefined) => !!e && e.source.pack !== 'missing'
+  const unknown = !next.abilityIds.every((id) => here(lib.tables.abilities.byId.get(id))) || !next.items.every((id) => !id || here(lib.tables.items.byId.get(id)))
   let build = next
   for (const kind of KINDS) {
     const trait = traitWithHook(lib, kind)
@@ -65,7 +68,7 @@ export function syncRareTraits(prev: RangerBuild, next: RangerBuild, lib: Librar
       }
     } else if (needed && !has) {
       build = { ...build, traitIds: [...build.traitIds, trait.id] }
-    } else if (!needed && has && before[kind].abilityIds.size + before[kind].itemIds.size > 0) {
+    } else if (!needed && has && !unknown && before[kind].abilityIds.size + before[kind].itemIds.size > 0) {
       build = { ...build, traitIds: build.traitIds.filter((id) => id !== trait.id) }
     }
   }

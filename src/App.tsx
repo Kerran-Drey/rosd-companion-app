@@ -10,7 +10,7 @@ import { ScenarioPage } from './ui/ScenarioPage.tsx'
 import { settleXp } from './storage/rangers.ts'
 import { emptyCampaign, emptyEnemyPortraits, emptyQuickNotes, emptyRangerOrder, emptyScenario } from './storage/table.ts'
 import { inOrder, mergeOrder } from './ui/order.ts'
-import { PartyBar, PartyPage, WaitingForParty } from './ui/PartyPage.tsx'
+import { MissingContent, PartyBar, PartyPage, WaitingForParty } from './ui/PartyPage.tsx'
 import { RulesPage } from './ui/RulesPage.tsx'
 import { useLibrary } from './ui/useLibrary.ts'
 import { useParty } from './ui/useParty.ts'
@@ -42,11 +42,17 @@ export default function App() {
   const saved = useRangers()
   const [localCampaign, setLocalCampaign, campaignLoading] = useStoredState('campaign', emptyCampaign)
   const [localScenario, setLocalScenario] = useStoredState('currentScenario', emptyScenario)
-  const [notes, setNotes, notesLoading] = useStoredState('quickNotes', emptyQuickNotes)
-  const [ownPortraits, setEnemyPortraits, portraitsLoading] = useStoredState('enemyPortraits', emptyEnemyPortraits)
+  const [ownNotes, setOwnNotes, notesLoading] = useStoredState('quickNotes', emptyQuickNotes)
+  const [ownPortraits, setOwnPortraits, portraitsLoading] = useStoredState('enemyPortraits', emptyEnemyPortraits)
   // Kept on the device, in a linked party too: every player arranges their own list.
   const [rangerOrder, setRangerOrder, orderLoading] = useStoredState('rangerOrder', emptyRangerOrder)
-  const { manager, party, loaded, invite, setInvite } = useParty(state, { notes, portraits: ownPortraits, loading: notesLoading || portraitsLoading })
+  const { manager, party, loaded, invite, setInvite, contribution } = useParty(state, {
+    notes: ownNotes,
+    setNotes: setOwnNotes,
+    portraits: ownPortraits,
+    setPortraits: setOwnPortraits,
+    loading: notesLoading || portraitsLoading,
+  })
 
   // Rangers made before a book was imported can point at sheet entries that the book replaced.
   const ownAliases = state.library.aliases
@@ -55,17 +61,21 @@ export default function App() {
     [saved.rangers, localCampaign, localScenario, ownAliases],
   )
 
-  // In a linked party, the party's data and content take the place of the device's own.
+  // In a linked party, the party's data takes the place of the device's own, and its homebrew and
+  // changes come on top of the books imported here.
   const library = party ? party.library : state
   const source = party ? party.rangers : saved
-  const aliases = library?.library.aliases ?? ownAliases
+  const aliases = library.library.aliases
   const rangers = useMemo(() => ({ ...source, rangers: inOrder(followAliases(source.rangers, aliases), rangerOrder) }), [source, aliases, rangerOrder])
   const savedScenario = party ? party.state.scenario : localScenario
   const scenario = useMemo(() => followAliases(savedScenario, aliases), [savedScenario, aliases])
   const campaign = party ? party.state.campaign : localCampaign
   const setCampaign: typeof setLocalCampaign = party ? (f) => party.session.setCampaign(f) : setLocalCampaign
   const setScenario: typeof setLocalScenario = party ? (f) => party.session.setScenario(f) : setLocalScenario
-  const enemyPortraits = party ? party.portraits : ownPortraits
+  const enemyPortraits = party ? party.state.portraits : ownPortraits
+  const setEnemyPortraits: typeof setOwnPortraits = party ? (f) => party.session.setPortraits(f) : setOwnPortraits
+  const notes = party ? party.state.notes : ownNotes
+  const setNotes: typeof setOwnNotes = party ? (f) => party.session.setNotes(f) : setOwnNotes
 
   const localLogXp = earnedXp(localCampaign)
   const logXp = earnedXp(campaign)
@@ -99,11 +109,12 @@ export default function App() {
         {pdf.step.step === 'pick' && <UpdateBanner />}
         {tab !== 'library' && <ImportBanner pdf={pdf} onOpen={() => setTab('library')} />}
         {party && tab !== 'party' && <PartyBar party={party} onOpen={() => setTab('party')} />}
+        {party?.state.joined && tab !== 'party' && tab !== 'library' && <MissingContent party={party} onImport={() => setTab('library')} />}
         {state.error && <p role="alert">Storage error: {state.error}</p>}
         {state.loading || !loaded || orderLoading ? (
           <p>Loading…</p>
         ) : tab === 'library' ? (
-          <LibraryPage state={state} pdf={pdf} enemyPortraits={ownPortraits} setEnemyPortraits={setEnemyPortraits} party={party && (party.state.sharesContent ? 'own' : 'other')} />
+          <LibraryPage state={library} pdf={pdf} enemyPortraits={enemyPortraits} setEnemyPortraits={setEnemyPortraits} />
         ) : tab === 'party' ? (
           <PartyPage
             manager={manager}
@@ -114,7 +125,8 @@ export default function App() {
               setInvite(v)
             }}
             local={local}
-            canShare={!!state.library.rules}
+            contribution={contribution}
+            onImport={() => setTab('library')}
             onLeft={async (table) => {
               // The campaign first: the returning rangers count its XP.
               if (table) {
@@ -124,8 +136,8 @@ export default function App() {
               await saved.reload()
             }}
           />
-        ) : !library ? (
-          <WaitingForParty party={party!} />
+        ) : party && !party.state.joined ? (
+          <WaitingForParty party={party} />
         ) : tab === 'campaign' ? (
           <CampaignPage state={library} campaign={campaign} setCampaign={setCampaign} linked={!!party} />
         ) : tab === 'rules' ? (

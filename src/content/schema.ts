@@ -163,6 +163,17 @@ export const TABLES = [
 ] as const
 export type TableName = (typeof TABLES)[number]
 
+export const ENTRY_SCHEMAS = {
+  items: itemSchema,
+  abilities: abilitySchema,
+  traits: traitSchema,
+  limitations: limitationSchema,
+  classes: classSchema,
+  injuries: injurySchema,
+  companions: companionSchema,
+  enemies: enemySchema,
+} satisfies Record<TableName, z.ZodType>
+
 export const contentPackSchema = z.object({
   format: z.literal('rosd-companion/content-pack@1'),
   id: z.string().min(1),

@@ -120,26 +120,32 @@ and down arrow keys while the handle has focus. The order is kept on the device
 ## Linked parties
 
 One player starts a party on the **Party** tab and sends the invite link to the
-others. Nobody needs an account, and only the player who starts it needs the
-books.
+others. Nobody needs an account. Every player imports their own rulebook PDFs.
 
-- **Shared and synced:** ranger sheets, the current scenario and the campaign.
-  Every member can edit all of it, offline too. Only the fields a player changed
-  are written, so edits to other sheets or fields are kept. If two players
-  change the same field, one of the two values stays.
-- **Content:** the party plays with the content of the player who started it
-  (packs, rule notes and enemy portraits). It goes to the other members live and
-  encrypted, from any connected member who has it, and the server does not store
-  it. It is removed from a guest's device on leaving.
+- **Shared and synced:** ranger sheets, the current scenario, the campaign,
+  homebrew, changes to imported entries, rule notes and enemy portraits. Every
+  member can edit all of it, offline too. Only the fields a player changed are
+  written, so edits to other sheets or fields are kept. If two players change the
+  same field, one of the two values stays.
+- **Not shared:** imported books, sheets and pack files. The party holds only
+  their ids, names, and the fields a player changed, which each device applies to
+  its own import. A changed text goes as a patch without the original words
+  (`src/party/patch.ts`). If a player's copy has another wording, they keep
+  theirs and the Party tab says so. Corrections made in the review screen of a
+  PDF import belong to that import and stay on the device.
+- **Missing books:** the app names the books and entries that the party uses
+  and a player has not imported.
 - **Encryption:** the invite link ends in `#party=<secret>`. Browsers never send
   that part. The room address and the AES-GCM key are both derived from it, so
   the server cannot read anything. Anyone with the link can read and change
   everything; *Replace link* moves the party to a new one.
-- A device can be in one party at a time. Its own rangers and campaign stay
-  apart and come back on leaving.
+- A device can be in one party at a time. Its own rangers, campaign, homebrew and
+  notes stay apart, and the player chooses what to bring. On leaving, the device
+  that started the party keeps all of the party's data; a guest keeps their rangers
+  and the homebrew the players made.
 
 The code is in `src/party`: `doc.ts` (records in a Yjs document), `session.ts`
-(syncing), `content.ts` (handing over content), `crypto.ts` and `manager.ts`.
+(syncing), `content.ts` (homebrew and changes on top of each player's own books), `crypto.ts` and `manager.ts`.
 
 
 

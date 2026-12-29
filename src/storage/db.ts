@@ -1,7 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { ContentPack } from '../content/schema.ts'
 import { contentPackSchema } from '../content/schema.ts'
-import type { Part, PartRef } from '../party/content.ts'
 import { rangerRecordSchema, type RangerRecord } from './rangers.ts'
 import {
   campaignStateSchema,
@@ -18,8 +17,7 @@ import {
 
 /**
  * Local storage in IndexedDB. Content packs are built from the player's own
- * files. They leave the device only when the player shares them with a linked
- * party, encrypted (see src/party).
+ * files and stay on the device, in a linked party too (see src/party/content.ts).
  */
 
 export interface StoredPack {
@@ -49,8 +47,6 @@ export interface PartyRow {
   mine: string[]
   /** This device started the party, so the campaign returns to it. */
   started: boolean
-  /** The shared content in use, by hash. */
-  content: PartRef[]
 }
 
 export class CompanionDb extends Dexie {
@@ -59,8 +55,6 @@ export class CompanionDb extends Dexie {
   /** Single records keyed by name: the campaign and the current scenario. */
   state!: EntityTable<{ id: string; value: unknown }, 'id'>
   party!: EntityTable<PartyRow, 'id'>
-  /** The party's content that came from another member. Removed on leaving. */
-  partyParts!: EntityTable<Part, 'hash'>
 
   constructor(name = 'rosd-companion') {
     super(name)
@@ -83,6 +77,8 @@ export class CompanionDb extends Dexie {
       party: 'id',
       partyParts: 'hash',
     })
+    // Content that came from another member. Players now use their own books.
+    this.version(5).stores({ partyParts: null })
   }
 }
 

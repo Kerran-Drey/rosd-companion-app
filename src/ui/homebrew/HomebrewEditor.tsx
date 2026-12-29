@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { HOMEBREW_EDIT_PACK_ID, editableEntries, emptyHomebrewPack, featureEntry, newEntryId, removeEntry, toggleFeature, upsertEntry, type EditableEntry } from '../../content/homebrew-edit.ts'
 import type { Library, TableIndex } from '../../content/library.ts'
+import { carryOver } from '../../party/content.ts'
 import { packToJson } from '../../content/pack-file.ts'
 import type {
   Ability,
@@ -88,6 +89,8 @@ export function HomebrewEditor({ state }: { state: LibraryState }) {
   const pack = stored ?? emptyHomebrewPack()
   const [table, setTable] = useState<TableName>('items')
   const [draft, setDraft] = useState<ContentPack[TableName][number]>()
+  /** The entry as it was when the form opened. */
+  const [opened, setOpened] = useState<ContentPack[TableName][number]>()
   const [error, setError] = useState<string>()
   const [query, setQuery] = useState('')
   const all = editableEntries(state.library, [...state.builtin, ...state.stored.map((s) => s.pack)], table).sort((a, b) => byName(a.entry, b.entry))
@@ -101,6 +104,7 @@ export function HomebrewEditor({ state }: { state: LibraryState }) {
     const entry = structuredClone(state.library.tables[table].byId.get(id)!) as ContentPack[TableName][number]
     // Packs can leave it to the app whether a trait is class-only. Spell it out, so that the form shows it.
     if (table === 'traits') (entry as Trait).classOnly ??= state.library.classOnlyTraits.has(id)
+    setOpened(entry)
     setDraft(entry)
   }
 
@@ -125,7 +129,9 @@ export function HomebrewEditor({ state }: { state: LibraryState }) {
     if (!draft) return
     if (!draft.name.trim()) return setError('Give it a name.')
     try {
-      const next = await upsertEntry(pack, table, { ...draft, name: draft.name.trim() } as never)
+      // Someone else in a linked party may have changed it since.
+      const now = opened?.id === draft.id && state.library.tables[table].byId.get(draft.id)
+      const next = await upsertEntry(pack, table, { ...(now ? carryOver<object>(now, opened, draft) : draft), name: draft.name.trim() } as never)
       await state.save(next)
       setDraft(undefined)
       setError(undefined)
@@ -139,9 +145,10 @@ export function HomebrewEditor({ state }: { state: LibraryState }) {
       <h2>Homebrew</h2>
       <p className="lede">
         Make your own items, abilities, traits, companions, enemies and classes, or change the ones you imported. The
-        import itself stays as it is, so you can undo a change, and importing the file again keeps your changes. Your own
-        entries and your changes are saved as one pack. Export it to share with your group; they import it in the Content
-        tab.
+        import itself stays as it is, so you can undo a change, and importing the file again keeps your changes.{' '}
+        {state.linked
+          ? 'In your linked party, everything here goes to every player, and all of them can edit it.'
+          : 'Your own entries and your changes are saved as one pack. Export it to share with your group; they import it in the Content tab.'}
       </p>
       <nav className="steps" aria-label="Homebrew tables">
         {TABLE_LABELS.map(([t, label]) => (
@@ -198,7 +205,7 @@ export function HomebrewEditor({ state }: { state: LibraryState }) {
               <input type="search" aria-label="Search by name" placeholder="Search by name" value={query} onChange={(e) => setQuery(e.target.value)} />
             )}
           </div>
-          <h3>Your own</h3>
+          <h3>{state.linked ? "The party's own" : 'Your own'}</h3>
           <ul className="packs">
             {own.map(row)}
             {own.length === 0 && <li className="muted">{q ? 'No matches.' : 'Nothing here yet.'}</li>}
