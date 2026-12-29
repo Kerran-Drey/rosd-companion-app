@@ -1,7 +1,7 @@
 /**
- * One party's room on the sync server: an ordered log of encrypted changes
- * and a relay for messages that are never stored. The server cannot read
- * either. It has no platform code, so the app's tests run it in memory.
+ * One party's room on the sync server: an ordered log of encrypted changes,
+ * which the server cannot read. It has no platform code, so the app's tests
+ * run it in memory.
  *
  * Text frames are JSON control messages, binary frames are
  * [type: 1 byte][number: 4 bytes, big endian][encrypted payload].
@@ -12,7 +12,7 @@ export const FRAME = {
   update: 1,
   /** The whole party, standing in for every change up to the number. */
   snapshot: 2,
-  /** Passed on to the others that are connected now, and never stored. */
+  /** Book content that older versions of the app handed to each other. Not passed on any more. */
   relay: 3,
 } as const
 
@@ -137,9 +137,8 @@ export class Room {
   private binary(from: Peer, bytes: Uint8Array): void {
     const f = readFrame(bytes)
     if (!from.ready || !f || bytes.length > MAX_FRAME_BYTES) return this.reject(from)
-    if (f.type === FRAME.relay) {
-      for (const p of this.others(from)) p.send(bytes)
-    } else if (f.type === FRAME.update) {
+    if (f.type === FRAME.relay) return
+    if (f.type === FRAME.update) {
       if (this.store.size().bytes + f.payload.length > MAX_ROOM_BYTES) return send(from, { t: 'error', code: 'full' })
       const seq = this.store.append(f.payload)
       send(from, { t: 'ack', id: f.n, seq, ...this.store.size() })

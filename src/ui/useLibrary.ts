@@ -12,6 +12,8 @@ export interface LibraryState {
   /** Whether rules tables were present when the app opened. */
   startedWithRules: boolean
   error: string | undefined
+  /** The library of a linked party: homebrew and changes go to every player, imports stay here. */
+  linked?: boolean
   /** Save a pack. Returns it as read back from the device; rejects when it could not be saved. */
   save: (pack: ContentPack) => Promise<ContentPack>
   remove: (id: string) => Promise<void>

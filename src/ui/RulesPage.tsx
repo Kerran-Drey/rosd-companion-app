@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { packToJson } from '../content/pack-file.ts'
 import { contentPackSchema } from '../content/schema.ts'
+import { carryOver } from '../party/content.ts'
 import type { QuickNotes } from '../storage/table.ts'
 import { ConfirmButton } from './components.tsx'
 import type { LibraryState } from './useLibrary.ts'
@@ -37,6 +38,8 @@ export function RulesPage({
 }) {
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<Note>()
+  /** The note as it was when the form opened. */
+  const [opened, setOpened] = useState<Note>()
   const packNames = new Map([...state.builtin, ...state.stored.map((s) => s.pack)].map((p) => [p.id, p.name]))
 
   const outdated = state.stored.filter((s) => s.pack.kind === 'pdf' && s.pack.quickRules.length === 0)
@@ -52,7 +55,7 @@ export function RulesPage({
 
   function save(n: Note) {
     if (!n.title.trim()) return
-    setNotes((list) => (list.some((x) => x.id === n.id) ? list.map((x) => (x.id === n.id ? n : x)) : [...list, n]))
+    setNotes((list) => (list.some((x) => x.id === n.id) ? list.map((x) => (x.id === n.id ? carryOver(x, opened?.id === n.id ? opened : x, n) : x)) : [...list, n]))
     setEditing(undefined)
   }
 
@@ -109,12 +112,16 @@ export function RulesPage({
                     {r.rows ? <RuleTable rows={r.rows} /> : r.body && <p className="rule-body">{r.body}</p>}
                     <div className="row">
                       <span className="muted">
-                        {r.own ? 'Your note' : r.from}
+                        {r.own ? state.linked ? 'Party note' : 'Your note' : r.from}
                         {r.page ? ` · p. ${r.page}` : ''}
                       </span>
                       {r.own && (
                         <span className="actions">
-                          <button type="button" onClick={() => setEditing({ id: r.id, section: r.section, title: r.title, body: r.body })}>
+                          <button type="button" onClick={() => {
+                              const note = { id: r.id, section: r.section, title: r.title, body: r.body }
+                              setOpened(note)
+                              setEditing(note)
+                            }}>
                             Edit
                           </button>
                           <ConfirmButton onConfirm={() => setNotes((list) => list.filter((x) => x.id !== r.id))}>Delete</ConfirmButton>
@@ -143,7 +150,7 @@ export function RulesPage({
           )}
         </div>
       )}
-      <p className="muted">Your notes are saved on this device. Export them as a pack to load them on another device from the Content tab.</p>
+      <p className="muted">{state.linked ? 'Notes belong to the linked party, and every player can edit them.' : 'Your notes are saved on this device.'} Export them as a pack to load them on another device from the Content tab.</p>
     </section>
   )
 }

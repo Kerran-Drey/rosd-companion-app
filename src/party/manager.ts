@@ -1,7 +1,6 @@
 import { db as appDb, saveRanger, saveState, type CompanionDb, type PartyRow } from '../storage/db.ts'
 import { earnedXp } from '../engine/campaign.ts'
 import { detachXp } from '../storage/rangers.ts'
-import type { Part } from './content.ts'
 import { newRow, PartySession, seedRow, type PartySeed, type PartyState, type Socket } from './session.ts'
 
 /** Opens, joins and leaves the one party this device can be in. */
@@ -23,7 +22,6 @@ export class PartyManager {
   private readonly db: CompanionDb
   private readonly options: ManagerOptions
   private readonly listeners = new Set<() => void>()
-  private ownParts: Part[] | undefined
 
   constructor(options: ManagerOptions) {
     this.options = options
@@ -84,16 +82,9 @@ export class PartyManager {
     }
     await s.stop(false)
     await this.db.party.clear()
-    await this.db.partyParts.clear()
     this.session = undefined
     this.changed()
     return joined && s.row.started ? { campaign, scenario } : undefined
-  }
-
-  /** The content on this device, whenever it changes. */
-  setOwnContent(parts: Part[]): void {
-    this.ownParts = parts
-    this.session?.setOwnContent(parts)
   }
 
   private async replace(row: PartyRow): Promise<void> {
@@ -114,18 +105,10 @@ export class PartyManager {
           if (current?.secret === r.secret) await this.db.party.put(r)
         })
       },
-      loadParts: () => this.db.partyParts.toArray(),
-      saveParts: async (parts) => {
-        await this.db.transaction('rw', this.db.partyParts, async () => {
-          await this.db.partyParts.clear()
-          await this.db.partyParts.bulkPut(parts)
-        })
-      },
       tabs,
       timing,
     })
     this.session = session
-    if (this.ownParts) session.setOwnContent(this.ownParts)
     void session.start()
   }
 

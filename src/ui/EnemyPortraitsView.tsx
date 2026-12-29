@@ -4,7 +4,7 @@ import { Portrait } from './Portrait.tsx'
 import { byName } from './rangers/shared.ts'
 import type { LibraryState } from './useLibrary.ts'
 
-/** Give enemy types a picture; the Scenario tab shows it next to the enemy. Saved on this device only. */
+/** Give enemy types a picture; the Scenario tab shows it next to the enemy. Shared with a linked party, otherwise only on this device. */
 export function EnemyPortraitsView({
   state,
   portraits,
@@ -25,7 +25,7 @@ export function EnemyPortraitsView({
     <div className="stack">
       <h2>Enemy portraits</h2>
       <p className="lede">
-        Tap an enemy to give it a picture. It shows next to the enemy in the Scenario tab. Pictures stay on this device.
+        Tap an enemy to give it a picture. It shows next to the enemy in the Scenario tab. {state.linked ? 'Every player in your linked party sees it.' : 'Pictures stay on this device.'}
       </p>
       <input type="search" placeholder="Search enemies" aria-label="Search enemies" value={query} onChange={(e) => setQuery(e.target.value)} />
       {count > 0 && (

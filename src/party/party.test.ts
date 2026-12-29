@@ -3,15 +3,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 import { MemoryStore } from '../../server/src/memory-store.ts'
 import { Room, type Peer } from '../../server/src/room.ts'
-import { emptyHomebrewPack, upsertEntry } from '../content/homebrew-edit.ts'
-import { contentPackSchema } from '../content/schema.ts'
+import { emptyHomebrewPack, removeEntry, upsertEntry } from '../content/homebrew-edit.ts'
+import { contentPackSchema, type ContentPack, type Enemy, type RangerClass } from '../content/schema.ts'
 import { CompanionDb, listRangers, loadState, saveRanger } from '../storage/db.ts'
 import { newCompanion, newRanger, rangerXp } from '../storage/rangers.ts'
 import { emptyCampaign, emptyScenario } from '../storage/table.ts'
-import { partsOf } from './content.ts'
+import { diffHomebrew, importsOnly, newLabels, packAfterLeaving, partyContent, references, sharedFrom, usedBy } from './content.ts'
 import { deriveKeys, inviteLink, newSecret, seal, secretFrom, unseal } from './crypto.ts'
 import { applyChanges, putRecord } from './doc.ts'
 import { PartyManager } from './manager.ts'
+import { diffText, patchText } from './patch.ts'
 import type { Socket } from './session.ts'
 
 /** The real room code, joined up in memory. */
@@ -82,7 +83,7 @@ function device(server: FakeServer) {
     const m = new PartyManager({
       server: undefined,
       db,
-      timing: { send: 5, save: 5, ask: 60, answer: 10, retry: 10, retryMax: 20 },
+      timing: { send: 5, save: 5, retry: 10, retryMax: 20 },
       connect: (room) => {
         if (!link.online) throw new Error('offline')
         const s = server.connect(room)
@@ -109,14 +110,41 @@ const state = (m: PartyManager) => m.session!.getState()
 const until = (f: () => boolean) => vi.waitFor(() => expect(f()).toBe(true), { timeout: 3000, interval: 5 })
 const settled = (...ms: PartyManager[]) => until(() => ms.every((m) => state(m).status === 'online' && !state(m).unsent))
 
+const source = { pack: 'pdf:test' }
 const pack = contentPackSchema.parse({
   format: 'rosd-companion/content-pack@1',
   id: 'pdf:test',
   name: 'Test book',
   kind: 'pdf',
   createdAt: '2026-01-01',
-  quickRules: [{ id: 'q', title: 'Zorble', body: 'Zorbles go first.', source: { pack: 'pdf:test' } }],
+  enemies: [
+    { id: 'enemy:z', name: 'Zorble', nameHash: 'z', source, notes: 'Zorbles bite first and ask later.', stats: { move: 6, fight: 1, shoot: 0, armour: 10, will: 0, health: 8 }, xp: 3 },
+  ],
+  traits: [{ id: 'trait:q', name: 'Quibbling', nameHash: 'q', source, description: 'You quibble at length.', buildPoints: 1 }],
+  quickRules: [{ id: 'q', title: 'Zorble', body: 'Zorbles go first.', source }],
 })
+const nothing = { homebrew: {}, changes: {}, notes: [], portraits: {} }
+
+/** The content as the app on this device shows it. */
+function view(m: PartyManager, packs: ContentPack[] = [pack]) {
+  const s = state(m)
+  return partyContent({ builtin: [], packs, ...s, refs: references([s.rangers, s.scenario, s.homebrew]) })
+}
+const zorble = (m: PartyManager) => view(m).library.tables.enemies.byId.get('enemy:z')!
+
+/** Edit an entry as the Homebrew form does. */
+async function change<T extends 'enemies' | 'traits' | 'classes'>(m: PartyManager, table: T, id: string, f: (e: ContentPack[T][number]) => ContentPack[T][number]) {
+  const content = view(m)
+  const entry = content.library.tables[table].byId.get(id) as ContentPack[T][number]
+  m.session!.editHomebrew(diffHomebrew(content, await upsertEntry(content.pack, table, f(structuredClone(entry)))))
+}
+
+/** Everything the server holds, opened with the party's key. */
+async function onServer(room: { seen: Uint8Array[] }, m: PartyManager) {
+  const keys = await deriveKeys(state(m).link)
+  const texts = await Promise.all(room.seen.map(async (r) => new TextDecoder('latin1').decode(await unseal(keys, 'state', r.subarray(5)))))
+  return texts.join()
+}
 
 async function party() {
   const server = new FakeServer()
@@ -124,8 +152,7 @@ async function party() {
   const b = device(server)
   const [ann, bo] = [newRanger('Ann'), newRanger('Bo')]
   ann.companions = [newCompanion('companion:x', 'Rex'), newCompanion('companion:x', 'Tib')]
-  a.m.setOwnContent(await partsOf([pack], [], {}))
-  await a.m.create({ name: 'Table', rangers: [ann, bo], campaign: emptyCampaign(), scenario: emptyScenario() })
+  await a.m.create({ ...nothing, name: 'Table', rangers: [ann, bo], campaign: emptyCampaign(), scenario: emptyScenario() })
   await settled(a.m)
   await b.m.join(state(a.m).link)
   await until(() => state(b.m).joined)
@@ -239,64 +266,98 @@ describe('a linked party', () => {
     await until(() => get(b.m, 'Ann').campaignXp === 7)
   })
 
-  it('hands the content to a player without any, and the server neither stores nor can read it', async () => {
-    const { room, b } = await party()
-    await until(() => !!state(b.m).content)
-    expect(state(b.m).content!.packs[0].quickRules[0].body).toBe('Zorbles go first.')
-    expect(room.relayed).toBeGreaterThan(0)
-    const sent = room.seen.map((x) => new TextDecoder('latin1').decode(x)).join()
-    expect(sent).not.toMatch(/Zorble|Test book|Ann/)
-    // Even with the key, what is stored holds no content.
-    const keys = await deriveKeys(state(b.m).link)
-    const stored = await Promise.all(room.store.rows.map(async (r) => new TextDecoder('latin1').decode(await unseal(keys, 'state', r.data))))
-    expect(stored.join()).toContain('Ann')
-    expect(stored.join()).not.toContain('Zorbles go first')
-  })
-
-  it('hands on a changed book entry the same way, without storing it', async () => {
-    const { room, a, b } = await party()
-    const rule = { id: 'injury:q', name: 'Zorbled', nameHash: '', hooks: [], description: 'Zorbles bite.', source: { pack: '' } }
-    const changed = await upsertEntry(emptyHomebrewPack(), 'injuries', rule)
-    a.m.setOwnContent(await partsOf([pack, changed], [], {}))
-    await until(() => state(b.m).content?.packs.length === 2)
-    expect(state(b.m).content!.packs[1].injuries[0].description).toBe('Zorbles bite.')
-    await settled(a.m, b.m)
-    const keys = await deriveKeys(state(b.m).link)
-    const stored = await Promise.all(room.store.rows.map(async (r) => new TextDecoder('latin1').decode(await unseal(keys, 'state', r.data))))
-    expect(stored.join()).toContain('My homebrew')
-    expect(stored.join()).not.toMatch(/Zorble/)
-  })
-
-  it('lets a guest pass the content on while the first player is away', async () => {
-    const { server, a, b } = await party()
-    await until(() => !!state(b.m).content)
-    a.goOffline()
-    const c = device(server)
-    await c.m.join(state(b.m).link)
-    await until(() => !!state(c.m).content)
-    expect(state(c.m).content!.packs[0].name).toBe('Test book')
-  })
-
-  it('needs no transfer when the player imported the same book', async () => {
-    const server = new FakeServer()
-    const [a, b] = [device(server), device(server)]
-    a.m.setOwnContent(await partsOf([pack], [], {}))
-    b.m.setOwnContent(await partsOf([{ ...pack, createdAt: '2026-05-05' }], [], {}))
-    await a.m.create({ name: '', rangers: [], campaign: emptyCampaign(), scenario: emptyScenario() })
-    await settled(a.m)
-    a.goOffline()
-    await b.m.join(state(a.m).link)
-    await until(() => !!state(b.m).content)
-    expect([...server.rooms.values()][0].relayed).toBe(0)
-  })
-
-  it('follows the first player when their content changes', async () => {
+  it('lets any player edit a book entry, and merges edits to different fields', async () => {
     const { a, b } = await party()
-    await until(() => !!state(b.m).content)
-    const more = { ...pack, id: 'pdf:two', name: 'Second book' }
-    a.m.setOwnContent(await partsOf([pack, more], [], { h: 'data:image/jpeg;base64,x' }))
-    await until(() => state(b.m).content!.packs.length === 2)
-    expect(state(b.m).content!.portraits).toEqual({ h: 'data:image/jpeg;base64,x' })
+    a.goOffline()
+    b.goOffline()
+    await until(() => state(a.m).status === 'offline' && state(b.m).status === 'offline')
+    await change(b.m, 'enemies', 'enemy:z', (e: Enemy) => ({ ...e, stats: { ...e.stats, health: 12 }, notes: 'Zorbles bite first and never ask later.' }))
+    await change(a.m, 'enemies', 'enemy:z', (e: Enemy) => ({ ...e, stats: { ...e.stats, fight: 4 }, xp: null }))
+    a.goOnline()
+    b.goOnline()
+    await settled(a.m, b.m)
+    await until(() => zorble(a.m).stats.health === 12 && zorble(b.m).stats.fight === 4)
+    for (const m of [a.m, b.m]) {
+      expect(zorble(m)).toMatchObject({ stats: { move: 6, fight: 4, health: 12 }, xp: null, notes: 'Zorbles bite first and never ask later.' })
+    }
+    // Undone by the other player.
+    const seen = view(a.m)
+    a.m.session!.editHomebrew(diffHomebrew(seen, removeEntry(seen.pack, 'enemies', 'enemy:z')))
+    await until(() => zorble(b.m).stats.health === 8)
+    expect(state(b.m).changes).toEqual({})
+  })
+
+  it('drops the change when a field gets its original value back', async () => {
+    const { a, b } = await party()
+    await change(a.m, 'enemies', 'enemy:z', (e: Enemy) => ({ ...e, stats: { ...e.stats, health: 12 }, xp: 5 }))
+    await until(() => zorble(b.m).xp === 5)
+    await change(b.m, 'enemies', 'enemy:z', (e: Enemy) => ({ ...e, xp: 3 }))
+    await until(() => zorble(a.m).xp === 3)
+    // The test book's name hash is not a real one, so that field always counts as changed.
+    expect(Object.keys(state(a.m).changes).filter((k) => !k.endsWith('nameHash'))).toEqual(['enemy:z|stats.health'])
+  })
+
+  it('sends no book text, not even to those with the key', async () => {
+    const { room, a, b } = await party()
+    await change(a.m, 'enemies', 'enemy:z', (e: Enemy) => ({ ...e, notes: `${e.notes} Beware.` }))
+    const cls = { id: 'class:hb-1', name: 'Tinker', nameHash: '', hooks: [], source, buildPoints: 5, skills: {}, limitations: [], innate: [] }
+    const stats = { move: 6, fight: 1, shoot: 1, armour: 10, will: 1, health: 10 }
+    const traits = [{ nameHash: 'q', name: 'Quibbling', ref: 'trait:q', description: 'You quibble at length.' }]
+    const seen = view(a.m)
+    a.m.session!.editHomebrew(diffHomebrew(seen, await upsertEntry(seen.pack, 'classes', { ...cls, stats, traits })))
+    a.m.session!.addLabels(newLabels(['enemy:z', 'trait:q'], {}, seen.imports, [pack]))
+    await until(() => !!state(b.m).homebrew['class:hb-1'] && zorble(b.m).notes === 'Zorbles bite first and ask later. Beware.')
+    // The receiver's own book fills in the description.
+    expect((view(b.m).library.tables.classes.byId.get('class:hb-1') as RangerClass).traits[0].description).toBe('You quibble at length.')
+    await settled(a.m, b.m)
+    const sent = await onServer(room, a.m)
+    expect(sent).toContain('Beware.')
+    expect(sent).toContain('Tinker')
+    expect(sent).not.toMatch(/bite|quibble|ask later|go first/)
+  })
+
+  it('shares homebrew, rule notes and enemy portraits both ways', async () => {
+    const { a, b } = await party()
+    const seen = view(b.m)
+    const enemy = { ...pack.enemies[0], id: 'enemy:hb-1', name: 'Gribble', notes: 'Hides.' }
+    b.m.session!.editHomebrew(diffHomebrew(seen, await upsertEntry(seen.pack, 'enemies', enemy)))
+    b.m.session!.setNotes((n) => [...n, { id: '1', section: '', title: 'One', body: '' }, { id: '2', section: '', title: 'Two', body: '' }])
+    b.m.session!.setPortraits((p) => ({ ...p, z: 'data:x' }))
+    await until(() => !!state(a.m).homebrew['enemy:hb-1'] && state(a.m).notes.length === 2 && !!state(a.m).portraits.z)
+    await change(a.m, 'enemies', 'enemy:hb-1', (e: Enemy) => ({ ...e, stats: { ...e.stats, health: 1 } }))
+    a.m.session!.setNotes((n) => n.map((x) => (x.id === '1' ? { ...x, body: 'Text' } : x)).filter((x) => x.id !== '2'))
+    a.m.session!.setPortraits(() => ({}))
+    await until(() => state(b.m).notes.length === 1 && !state(b.m).portraits.z)
+    expect(state(b.m).notes).toEqual([{ id: '1', section: '', title: 'One', body: 'Text' }])
+    const got = view(b.m).library.tables.enemies.byId.get('enemy:hb-1')!
+    expect(got).toMatchObject({ name: 'Gribble', notes: 'Hides.', stats: { health: 1 } })
+    const now = view(a.m)
+    a.m.session!.editHomebrew(diffHomebrew(now, removeEntry(now.pack, 'enemies', 'enemy:hb-1')))
+    await until(() => !state(b.m).homebrew['enemy:hb-1'])
+  })
+
+  it('names what a player without the book is missing', async () => {
+    const { a, b } = await party()
+    a.m.session!.setScenario((s) => ({ ...s, enemies: [{ enemyId: 'enemy:z', killed: 0 }] }))
+    await change(a.m, 'enemies', 'enemy:z', (e: Enemy) => ({ ...e, xp: 9 }))
+    a.m.session!.addLabels(newLabels(['enemy:z'], {}, view(a.m).imports, [pack]))
+    await until(() => !!state(b.m).labels['enemy:z'] && state(b.m).scenario.enemies.length === 1)
+    const without = view(b.m, [])
+    expect(without.missing).toContainEqual({ id: 'enemy:z', label: { name: 'Zorble', book: 'Test book' } })
+    expect(without.library.tables.enemies.byId.get('enemy:z')!.name).toBe('Zorble')
+    // It can't be picked, and does not count as an entry.
+    expect(without.library.tables.enemies.all).toEqual([])
+    expect(view(b.m).missing.map((x) => x.id)).not.toContain('enemy:z')
+  })
+
+  it('adds the homebrew of the device that started an older party once', async () => {
+    const { a, b } = await party()
+    a.m.session!.contribute({ ...nothing, notes: [{ id: '1', section: '', title: 'One', body: '' }], portraits: { z: 'data:x' } })
+    await until(() => state(b.m).notes.length === 1)
+    b.m.session!.setPortraits(() => ({ z: 'data:y' }))
+    await until(() => state(a.m).portraits.z === 'data:y')
+    a.m.session!.contribute({ ...nothing, portraits: { z: 'data:x', y: 'data:z' } })
+    expect(state(a.m).portraits).toEqual({ z: 'data:y', y: 'data:z' })
   })
 
   it('opens again after a restart with changes that were not sent', async () => {
@@ -370,24 +431,80 @@ describe('a linked party', () => {
     expect(rangerXp((await listRangers(b.db))[0], 0)).toBe(105)
   })
 
-  it('returns your own rangers when you leave, and removes the shared content', async () => {
+  it('returns your own rangers when you leave', async () => {
     const { a, b, get } = await party()
     const cy = newRanger('Cy')
     await saveRanger(cy, b.db)
     b.m.session!.addRanger(cy)
-    await until(() => !!get(a.m, 'Cy') && !!state(b.m).content)
+    await until(() => !!get(a.m, 'Cy'))
     const seen = get(a.m, 'Cy')
     a.m.session!.updateRanger({ ...seen, campaignXp: 30 }, seen)
     await until(() => get(b.m, 'Cy').campaignXp === 30)
-    await until(() => state(b.m).content !== undefined)
     await b.m.leave()
     expect((await listRangers(b.db)).map((r) => [r.build.name, r.campaignXp])).toEqual([['Cy', 30]])
     expect(await loadState('campaign', b.db)).toBeUndefined()
-    expect(await b.db.partyParts.count()).toBe(0)
     expect(await b.db.party.count()).toBe(0)
 
     await a.m.leave({ keepAll: true })
     expect((await listRangers(a.db)).map((r) => r.build.name).sort()).toEqual(['Ann', 'Bo', 'Cy'])
     expect(await loadState('campaign', a.db)).toEqual(emptyCampaign())
+  })
+})
+
+describe('content on one device', () => {
+  const start = { builtin: [], packs: [pack], homebrew: {}, changes: {}, labels: {}, refs: [] }
+  const own = { ...pack.enemies[0], id: 'enemy:hb-1', name: 'Gribble' }
+  const local = async () => {
+    const p = await upsertEntry(emptyHomebrewPack(), 'enemies', own)
+    const changed = await upsertEntry(p, 'enemies', { ...pack.enemies[0], xp: 7 })
+    return upsertEntry(changed, 'enemies', { ...own, id: 'enemy:gone', name: 'From a book I removed' })
+  }
+
+  it('splits the homebrew pack into own entries and changed fields, and puts it together again', async () => {
+    const shared = sharedFrom(await local(), importsOnly([], [pack]))
+    expect(Object.keys(shared.homebrew)).toEqual(['enemy:hb-1'])
+    // The test book's name hash is not a real one.
+    expect(shared.changes['enemy:z|xp']).toEqual({ value: 7 })
+    const content = partyContent({ ...start, ...shared })
+    expect(content.pack.enemies.map((e) => [e.id, e.xp])).toEqual([['enemy:hb-1', 3], ['enemy:z', 7]])
+    expect(diffHomebrew(content, content.pack)).toEqual({ put: [], remove: [], changes: {}, undo: [], skipped: 0 })
+  })
+
+  it('finds the entry of a player whose sheet spells it differently, and follows their edits', () => {
+    const sheet = contentPackSchema.parse({ ...pack, id: 'personal:sheet', kind: 'personal', enemies: [{ ...pack.enemies[0], id: 'enemy:s', name: 'Zorble Chieftan', notes: 'Bites.' }] })
+    const changes = { 'enemy:b|xp': { value: 9 }, 'enemy:b|notes': { text: { of: 'x', ops: [3] } } }
+    const labels = { 'enemy:b': { name: 'Zorble Chieftain', book: 'Test book' } }
+    const content = partyContent({ ...start, packs: [sheet], changes, labels, refs: ['enemy:b'] })
+    expect(content.missing).toEqual([])
+    expect(content.library.aliases.get('enemy:b')).toBe('enemy:s')
+    expect(content.library.tables.enemies.byId.get('enemy:s')).toMatchObject({ xp: 9, notes: 'Bites.' })
+    expect(content.unfit).toEqual(['Zorble Chieftan'])
+    const edit = diffHomebrew(content, { ...content.pack, enemies: [{ ...content.pack.enemies[0], xp: 1 }] })
+    expect(edit).toMatchObject({ undo: ['enemy:b|xp'], changes: { 'enemy:s|xp': { value: 1 } } })
+  })
+
+  it('brings the homebrew that a ranger uses, down to a class trait', () => {
+    const homebrew = { 'class:hb-1': { traits: [{ ref: 'trait:hb-2' }] }, 'trait:hb-2': {}, 'trait:hb-3': {} }
+    expect(Object.keys(usedBy({ homebrew, changes: {} }, { classId: 'class:hb-1' }).homebrew)).toEqual(['class:hb-1', 'trait:hb-2'])
+  })
+
+  it('keeps the right homebrew after leaving', async () => {
+    const mine = await local()
+    const homebrew = { 'enemy:hb-9': { ...own, id: 'enemy:hb-9', name: 'Party made' } }
+    const content = partyContent({ ...start, homebrew, changes: { 'enemy:z|xp': { value: 1 } } })
+    const ids = (p: ContentPack) => p.enemies.map((e) => `${e.id} ${e.xp}`).sort()
+    expect(ids(packAfterLeaving(mine, content, true))).toEqual(['enemy:gone 3', 'enemy:hb-9 3', 'enemy:z 1'])
+    expect(ids(packAfterLeaving(mine, content, false))).toEqual(['enemy:gone 3', 'enemy:hb-1 3', 'enemy:hb-9 3', 'enemy:z 7'])
+  })
+
+  it('applies a text change only to the text it was made for', () => {
+    const from = 'Roll a die.\nOn a six,  you win the day.'
+    for (const to of ['', from, 'Roll two dice.\nOn a six,  you lose the day.', `${from} Then rest.`, 'Other words']) {
+      const p = diffText(from, to)
+      expect(patchText(from, p)).toBe(to)
+      expect(patchText(`${from}!`, p)).toBeUndefined()
+    }
+    expect(JSON.stringify(diffText(from, from.replace('six', 'five')))).not.toMatch(/Roll|day/)
+    expect(patchText('', diffText('', 'New'))).toBe('New')
   })
 })

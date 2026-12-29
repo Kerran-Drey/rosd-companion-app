@@ -7,10 +7,13 @@ import {
   currentScenarioSchema,
   emptyCampaign,
   emptyScenario,
+  quickNotesSchema,
   type CampaignState,
   type CurrentScenario,
+  type EnemyPortraits,
+  type QuickNotes,
 } from '../storage/table.ts'
-import { hashText, readParts, type Part, type PartRef, type PartyContent } from './content.ts'
+import type { Changes, Homebrew, HomebrewEdit, Label, Shared } from './content.ts'
 import { deriveKeys, inviteLink, newSecret, seal, unseal, type PartyKeys } from './crypto.ts'
 import { applyChanges, putRecord, recordToY } from './doc.ts'
 
@@ -41,14 +44,15 @@ export interface PartyState {
   link: string
   /** Set once the party's data arrived. */
   joined: boolean
-  /** The party plays with this device's content. */
-  sharesContent: boolean
-  /** Undefined until the party's content first arrived. */
-  content: PartyContent | undefined
-  /** Parts still to come from another member. */
-  partsMissing: number
-  /** The content needs a newer app than this one. */
-  contentUnreadable: boolean
+  /** Whether the homebrew of the player who started the party is in it. Not yet in one from before that. */
+  shared: boolean
+  homebrew: Homebrew
+  changes: Changes
+  labels: Record<string, Label>
+  /** The books of the player who started the party: pack id to name. */
+  books: Record<string, string>
+  notes: QuickNotes
+  portraits: EnemyPortraits
   rangers: RangerRecord[]
   campaign: CampaignState
   scenario: CurrentScenario
@@ -67,9 +71,6 @@ export interface Socket {
 export interface SessionOptions {
   connect: (room: string) => Socket
   save: (row: PartyRow) => Promise<void>
-  /** Parts received from other members. */
-  loadParts: () => Promise<Part[]>
-  saveParts: (parts: Part[]) => Promise<void>
   /** Keeps tabs of the same browser in step. */
   tabs?: boolean
   /** Shorter waits in tests. */
@@ -80,10 +81,6 @@ const TIMING = {
   /** Edits are collected this long before they are sent. */
   send: 400,
   save: 1000,
-  /** Between two requests for content. */
-  ask: 8000,
-  /** Members wait a random part of this before answering, so that one answer is enough. */
-  answer: 600,
   retry: 1000,
   retryMax: 30_000,
   ping: 25_000,
@@ -94,7 +91,7 @@ const TIMING = {
 const COMPACT_ROWS = 200
 const COMPACT_BYTES = 8_000_000
 
-type RelayHeader = { t: 'need'; hashes: string[] } | { t: 'part'; kind: PartRef['kind']; name: string; hash: string }
+const CACHED = ['homebrew', 'changes', 'labels', 'books', 'notes', 'portraits'] as const
 
 const merge = (a: Uint8Array | undefined, b: Uint8Array | undefined) => (a && b ? Y.mergeUpdates([a, b]) : (a ?? b))
 
@@ -108,25 +105,53 @@ export function newRow(over: Partial<PartyRow> = {}): PartyRow {
     doc: Y.encodeStateAsUpdate(new Y.Doc()),
     mine: [],
     started: false,
-    content: [],
     ...over,
   }
 }
 
-export interface PartySeed {
+/** What a player adds to a party besides rangers. */
+export interface Contribution extends Shared {
+  notes: QuickNotes
+  portraits: EnemyPortraits
+}
+
+export interface PartySeed extends Contribution {
   name: string
   rangers: RangerRecord[]
   campaign: CampaignState
   scenario: CurrentScenario
 }
 
-/** A new party holding the given data. Its content follows from `setOwnContent`. */
+type Records = Y.Map<Y.Map<unknown>>
+
+/** Add what the party does not have yet. What it has stays as it is. */
+function contribute(doc: Y.Doc, { homebrew, changes, notes, portraits }: Contribution): void {
+  const entries: Records = doc.getMap('homebrew')
+  for (const [id, entry] of Object.entries(homebrew)) if (!entries.has(id)) entries.set(id, recordToY(entry as object))
+  const fields = doc.getMap('changes')
+  const entryOf = (key: string) => key.slice(0, key.lastIndexOf('|'))
+  const changed = new Set([...fields.keys()].map(entryOf))
+  for (const [key, change] of Object.entries(changes)) if (!changed.has(entryOf(key))) fields.set(key, change)
+  const pictures = doc.getMap('portraits')
+  for (const [hash, src] of Object.entries(portraits)) if (!pictures.has(hash)) pictures.set(hash, src)
+  const list: Records = doc.getMap('notes')
+  putNotes(list, notes.filter((n) => !list.has(n.id)))
+}
+
+function putNotes(list: Records, notes: QuickNotes): void {
+  // `at` keeps them in the order they were made.
+  const now = Date.now()
+  notes.forEach((n, i) => list.set(n.id, recordToY({ ...n, at: now + i / 1000 })))
+}
+
+/** A new party holding the given data. */
 export function seedRow(seed: PartySeed): PartyRow {
   const row = newRow({ joined: true, started: true, mine: seed.rangers.map((r) => r.id) })
   const doc = new Y.Doc()
   doc.transact(() => {
     doc.getMap('info').set('name', seed.name)
-    doc.getMap('content').set('host', row.deviceId)
+    doc.getMap('info').set('shared', true)
+    contribute(doc, seed)
     putRecord(doc.getMap('campaign'), seed.campaign)
     putRecord(doc.getMap('scenario'), seed.scenario)
     for (const r of seed.rangers) doc.getMap('rangers').set(r.id, recordToY(r))
@@ -161,13 +186,8 @@ export class PartySession {
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>()
   private channel: BroadcastChannel | undefined
 
-  /** This device's own content by hash, which it can hand to others. */
-  private own = new Map<string, Part>()
-  private received = new Map<string, Part>()
-  private content: PartyContent | undefined
-  private contentKey: string | undefined
-  private contentUnreadable = false
-  private readonly answered = new Map<string, number>()
+  /** Parts of the state that stay the same object until they change. */
+  private readonly cache = new Map<string, unknown>()
 
   constructor(row: PartyRow, options: SessionOptions) {
     this.row = row
@@ -181,12 +201,11 @@ export class PartySession {
         else for (const id of e.changes.keys.keys()) this.rangerCache.delete(id)
       }
     })
+    for (const name of CACHED) this.doc.getMap(name).observeDeep(() => this.cache.delete(name))
     this.doc.on('update', (update: Uint8Array, origin: unknown) => this.onUpdate(update, origin))
   }
 
   async start(): Promise<void> {
-    for (const p of await this.options.loadParts()) this.received.set(p.hash, p)
-    this.useContent()
     this.keys = await deriveKeys(this.row.secret)
     if (this.stopped) return
     if (this.options.tabs && typeof BroadcastChannel !== 'undefined') {
@@ -251,102 +270,58 @@ export class PartySession {
 
   // --- Content ---------------------------------------------------------------
 
-  private get host(): boolean {
-    return this.doc.getMap('content').get('host') === this.row.deviceId
+  /** Add homebrew, notes and pictures of this device, where the party has none of the same. */
+  contribute(c: Contribution): void {
+    this.edit(() => {
+      contribute(this.doc, c)
+      if (this.row.started) this.doc.getMap('info').set('shared', true)
+    })
   }
 
-  private get wanted(): PartRef[] {
-    return (this.doc.getMap('content').get('parts') as PartRef[] | undefined) ?? []
-  }
-
-  /** The content on this device. When this device shares its content, the party gets the new list. */
-  setOwnContent(parts: Part[]): void {
-    this.own = new Map(parts.map((p) => [p.hash, p]))
-    if (this.host) this.publishContent()
-    this.useContent()
-    this.changed()
-  }
-
-  /** Make the party play with this device's content from now on. */
-  shareOwnContent(): void {
-    this.edit(() => this.doc.getMap('content').set('host', this.row.deviceId))
-    this.publishContent()
-  }
-
-  private publishContent(): void {
-    const parts = [...this.own.values()].map(({ kind, name, hash }) => ({ kind, name, hash }))
-    if (parts.map((p) => p.hash).join() === this.wanted.map((p) => p.hash).join()) return
-    this.edit(() => this.doc.getMap('content').set('parts', parts))
-  }
-
-  private partsMissing(): PartRef[] {
-    return this.wanted.filter((p) => !this.own.has(p.hash) && !this.received.has(p.hash))
-  }
-
-  /** Switch to the listed content once all of it is here. Until then the last complete content stays. */
-  private useContent(): void {
-    if (this.host) return
-    const complete = this.wanted.length > 0 && this.partsMissing().length === 0
-    const use = complete ? this.wanted : this.row.content
-    const key = use.map((p) => p.hash).join()
-    if (!use.length || key === this.contentKey) return
-    const parts = use.flatMap((p) => this.own.get(p.hash) ?? this.received.get(p.hash) ?? [])
-    if (parts.length < use.length) return
-    this.contentKey = key
-    try {
-      this.content = readParts(parts)
-      this.contentUnreadable = false
-    } catch (e) {
-      console.warn('Party content could not be read', e)
-      this.contentUnreadable = true
-      return
-    }
-    this.row.content = use
-    this.received = new Map(parts.map((p) => [p.hash, p]))
-    void this.options.saveParts(parts).catch((e: unknown) => console.warn('Party content could not be saved', e))
-    this.saveSoon()
-  }
-
-  /** Ask connected members for content that is not here yet, until it is. */
-  private askForContent(): void {
-    clearTimeout(this.timers.get('ask'))
-    const hashes = this.partsMissing().map((p) => p.hash)
-    if (this.host || !hashes.length || this.status !== 'online') return
-    if (this.peers > 1) void this.relay({ t: 'need', hashes })
-    this.after('ask', this.timing.ask, () => this.askForContent())
-  }
-
-  private async relay(header: RelayHeader, body = ''): Promise<void> {
-    const socket = this.socket
-    const h = new TextEncoder().encode(`${JSON.stringify(header)}\n${body}`)
-    const sealed = await seal(this.keys!, 'relay', h)
-    if (socket && socket === this.socket && this.status === 'online') socket.send(frame(FRAME.relay, 0, sealed) as Uint8Array<ArrayBuffer>)
-  }
-
-  private async onRelay(sealed: Uint8Array): Promise<void> {
-    const message = new TextDecoder().decode(await unseal(this.keys!, 'relay', sealed))
-    const cut = message.indexOf('\n')
-    const header = JSON.parse(message.slice(0, cut)) as RelayHeader
-    if (header.t === 'need') {
-      for (const hash of header.hashes) {
-        const part = this.own.get(hash) ?? this.received.get(hash)
-        if (!part || this.timers.has(`answer:${hash}`)) continue
-        const asked = Date.now()
-        this.after(`answer:${hash}`, Math.random() * this.timing.answer, () => {
-          // Another member was faster.
-          if ((this.answered.get(hash) ?? 0) >= asked) return
-          void this.relay({ t: 'part', kind: part.kind, name: part.name, hash }, part.json)
-        })
+  editHomebrew({ put, remove, changes, undo }: HomebrewEdit): void {
+    this.edit(() => {
+      const entries: Records = this.doc.getMap('homebrew')
+      for (const { id, base, next } of put) {
+        const map = entries.get(id)
+        if (map && base) applyChanges(map, base, next)
+        else entries.set(id, recordToY(next))
       }
-    } else if (header.t === 'part') {
-      this.answered.set(header.hash, Date.now())
-      if (!this.partsMissing().some((p) => p.hash === header.hash)) return
-      const json = message.slice(cut + 1)
-      if ((await hashText(json)) !== header.hash) return
-      this.received.set(header.hash, { kind: header.kind, name: header.name, hash: header.hash, json })
-      this.useContent()
-      this.changed()
-    }
+      for (const id of remove) entries.delete(id)
+      const fields = this.doc.getMap('changes')
+      for (const key of undo) if (!changes[key]) fields.delete(key)
+      for (const [key, change] of Object.entries(changes)) fields.set(key, change)
+    })
+  }
+
+  addLabels(labels: Record<string, Label>): void {
+    this.edit(() => {
+      for (const [id, label] of Object.entries(labels)) this.doc.getMap('labels').set(id, label)
+    })
+  }
+
+  setBooks(books: Record<string, string>): void {
+    const base = this.getState().books
+    this.edit(() => applyChanges(this.doc.getMap('books'), base, books))
+  }
+
+  setNotes(f: (n: QuickNotes) => QuickNotes): void {
+    const base = this.getState().notes
+    const next = f(base)
+    this.edit(() => {
+      const list: Records = this.doc.getMap('notes')
+      for (const n of base) {
+        const now = next.find((x) => x.id === n.id)
+        const map = list.get(n.id)
+        if (!now) list.delete(n.id)
+        else if (map) applyChanges(map, n, now)
+      }
+      putNotes(list, next.filter((n) => !base.some((x) => x.id === n.id)))
+    })
+  }
+
+  setPortraits(f: (p: EnemyPortraits) => EnemyPortraits): void {
+    const base = this.getState().portraits
+    this.edit(() => applyChanges(this.doc.getMap('portraits'), base, f(base)))
   }
 
   // --- Syncing ---------------------------------------------------------------
@@ -457,7 +432,7 @@ export class PartySession {
     if (typeof data === 'string') return this.onControl(JSON.parse(data) as ServerMessage)
     const f = readFrame(new Uint8Array(data))
     if (!f) return
-    if (f.type === FRAME.relay) return this.onRelay(f.payload)
+    if (f.type !== FRAME.update && f.type !== FRAME.snapshot) return
     try {
       Y.applyUpdate(this.doc, await unseal(this.keys!, 'state', f.payload), 'remote')
     } finally {
@@ -483,7 +458,6 @@ export class PartySession {
         this.saveSoon()
         this.compact(m.rows, m.bytes)
         void this.flush()
-        this.askForContent()
         break
       case 'ack':
         this.row.seq = Math.max(this.row.seq, m.seq)
@@ -497,7 +471,6 @@ export class PartySession {
         break
       case 'peers':
         this.peers = m.n
-        this.askForContent()
         this.changed()
         break
       case 'missing':
@@ -536,8 +509,6 @@ export class PartySession {
       if (!this.timers.has('flush')) this.after('flush', this.timing.send, () => void this.flush())
     }
     this.saveSoon()
-    this.useContent()
-    if (origin !== 'local') this.askForContent()
     this.changed()
   }
 
@@ -577,16 +548,27 @@ export class PartySession {
       name: String(this.doc.getMap('info').get('name') ?? ''),
       link: this.row.secret,
       joined: this.row.joined,
-      sharesContent: this.host,
-      content: this.content,
-      partsMissing: this.host ? 0 : this.partsMissing().length,
-      contentUnreadable: this.contentUnreadable,
+      shared: !!this.doc.getMap('info').get('shared'),
+      homebrew: this.cached('homebrew', (v) => v as Homebrew),
+      changes: this.cached('changes', (v) => v as Changes),
+      labels: this.cached('labels', (v) => v as Record<string, Label>),
+      books: this.cached('books', (v) => v as Record<string, string>),
+      portraits: this.cached('portraits', (v) => v as EnemyPortraits),
+      notes: this.cached('notes', (v) => {
+        const list = Object.values(v as Record<string, { at?: number }>).sort((a, b) => (a.at ?? 0) - (b.at ?? 0))
+        return quickNotesSchema.safeParse(list).data ?? []
+      }),
       rangers: [...this.rangers.keys()]
         .flatMap((id) => this.ranger(id) ?? [])
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)),
       campaign: parse(campaignStateSchema, 'campaign', emptyCampaign),
       scenario: parse(currentScenarioSchema, 'scenario', emptyScenario),
     }
+  }
+
+  private cached<T>(name: (typeof CACHED)[number], read: (v: unknown) => T): T {
+    if (!this.cache.has(name)) this.cache.set(name, read(this.doc.getMap(name).toJSON()))
+    return this.cache.get(name) as T
   }
 
   /** Undefined for a ranger that a newer version of the app saved in a way this one cannot read. */
